@@ -33,6 +33,12 @@ An office break bell. At each break, every player computer rings the bell togeth
 2. In the admin page, open **Players**, type a name and choose **Add player**. A 6-character pairing code appears. It's valid for 30 minutes.
 3. In the app, enter the server address and the code, then choose **Connect**. The player shows as online in the admin page within 30 seconds.
 
+On a Mac with Apple silicon (M1–M4), download `Break-Bell-<version>-mac-arm64.dmg` instead and drag the app to Applications. The app isn't notarized, so run this once before opening it:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Break Bell.app"
+```
+
 Choose **Settings** in the app to:
 
 - pick a bell file for this computer only,
@@ -80,7 +86,7 @@ To build installers on your own machine, run `npm run dist:win`, `npm run dist:m
 
 ## Releases
 
-Each push to `main` that changes `desktop/` runs the **Windows app** workflow. It builds version `1.0.<run number>` and publishes it as a GitHub release with `latest.yml`. Installed Windows players update themselves from that release. macOS builds aren't signed, so they can't auto-update.
+Each push to `main` that changes `desktop/` runs the **Desktop app** workflow. It builds version `1.0.<run number>` for Windows (x64) and macOS (Apple silicon), then publishes both in one GitHub release with `latest.yml`. Installed Windows players update themselves from that release. The macOS build is only ad-hoc signed, so Mac players update by installing the new `.dmg`.
 
 ## Troubleshooting
 
