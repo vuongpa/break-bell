@@ -840,3 +840,46 @@
   background: var(--pen-soft);
   border-radius: 50%;
 }
+
+.bell-now {
+  cursor: default;
+}
+
+.bell-now .plus {
+  color: var(--pen);
+}
+
+.voice.add label.voice-pick {
+  cursor: pointer;
+}
+
+.voice.add input[type='file']:focus-visible + label {
+  outline: 2px solid var(--pen);
+  outline-offset: 2px;
+}
+
+.voice.add label.voice-pick.busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+#bell-state:empty {
+  display: none;
+}
+
+.voice.add .hint {
+  border: 0;
+  padding: 0;
+  font-weight: 400;
+}
+
+.voice.add label.voice-pick:has(.hint) {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding: var(--s2) 0;
+}
+
+.voice.add .hint {
+  flex-basis: 100%;
+  padding-left: 30px;
+}

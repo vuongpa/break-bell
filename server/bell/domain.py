@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import re
 import uuid
 from dataclasses import asdict, dataclass
@@ -146,6 +147,8 @@ class Settings:
     volume: float = 0.9
     voice: str = ""
     timezone: str = "Asia/Ho_Chi_Minh"
+    bell_id: str = ""
+    bell_name: str = ""
 
     @classmethod
     def parse(cls, raw: dict, current: Settings) -> Settings:
@@ -159,6 +162,8 @@ class Settings:
             volume=min(1.0, max(0.0, float(volume))),
             voice=clean(str(raw.get("voice", current.voice) or ""), 100),
             timezone=str(timezone),
+            bell_id=current.bell_id,
+            bell_name=current.bell_name,
         )
 
     def to_dict(self) -> dict:
@@ -283,3 +288,42 @@ def starter_breaks() -> list[Schedule]:
 
 def break_id(schedule_id: str, starts_on: date) -> str:
     return f"{starts_on.isoformat()}:{schedule_id}"
+
+
+BELL_TYPES = {
+    "audio/mpeg": "mp3",
+    "audio/mp3": "mp3",
+    "audio/wav": "wav",
+    "audio/x-wav": "wav",
+    "audio/wave": "wav",
+    "audio/ogg": "ogg",
+    "audio/mp4": "m4a",
+    "audio/x-m4a": "m4a",
+    "audio/aac": "aac",
+    "audio/webm": "webm",
+    "audio/flac": "flac",
+}
+BELL_EXTENSIONS = {ext: kind for kind, ext in reversed(list(BELL_TYPES.items()))}
+MAX_BELL_BYTES = 2 * 1024 * 1024
+
+
+@dataclass
+class BellSound:
+    id: str
+    name: str
+    content_type: str
+    audio: bytes
+
+    @classmethod
+    def parse(cls, filename: str, content_type: str, audio: bytes) -> BellSound:
+        if not audio:
+            raise ValidationError("The bell file is empty")
+        if len(audio) > MAX_BELL_BYTES:
+            raise ValidationError("The bell file is larger than 2 MB")
+        stem, _, suffix = (filename or "").rpartition(".")
+        extension = BELL_TYPES.get((content_type or "").split(";")[0].strip().lower()) or suffix.lower()
+        if extension not in BELL_EXTENSIONS:
+            raise ValidationError("Use an MP3, WAV, M4A, OGG, AAC, WEBM or FLAC file")
+        digest = hashlib.sha256(audio).hexdigest()[:12]
+        name = clean(stem or filename or "Custom bell", 60) or "Custom bell"
+        return cls(id=f"{digest}.{extension}", name=name, content_type=BELL_EXTENSIONS[extension], audio=audio)

@@ -1,6 +1,6 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron';
 import { Channel } from '../shared/channels';
-import type { LocalPreferences, PlayerState, StatusView } from '../shared/contract';
+import type { LocalPreferences, PlayerState, PreferencesView, StatusView } from '../shared/contract';
 
 const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac', 'opus', 'webm'];
 
@@ -8,8 +8,8 @@ export interface PlayerController {
   status(): StatusView;
   pair(serverUrl: string, code: string): Promise<StatusView>;
   unpair(): StatusView;
-  preferences(): LocalPreferences;
-  savePreferences(value: LocalPreferences): LocalPreferences;
+  preferences(): PreferencesView;
+  savePreferences(value: LocalPreferences): PreferencesView;
   syncNow(): Promise<StatusView>;
   rehearse(): Promise<void>;
   stop(): void;

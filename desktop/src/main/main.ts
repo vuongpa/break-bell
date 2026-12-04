@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { BellScheduler, breakInProgress, nextBreak, type Timetable } from '../domain/bell-timing';
 import { BreakProgramComposer, dedicationLine } from '../domain/break-program';
 import { normalizeServerUrl } from '../domain/parsing';
-import type { LocalPreferences, PlayerState, StatusView } from '../shared/contract';
+import type { LocalPreferences, PlayerState, PreferencesView, StatusView } from '../shared/contract';
 import { BellServerGateway } from './bell-server-gateway';
+import { BellSoundLibrary } from './bell-sound-library';
 import { BellWindow } from './bell-window';
 import { BreakCoordinator } from './break-coordinator';
 import { type PlayerController, registerIpcHandlers } from './ipc-handlers';
@@ -27,6 +28,7 @@ class BreakBellApp implements PlayerController {
   private readonly server = new BellServerGateway(() => this.store.settings);
   private readonly sync = new ProgramSync(this.server, join(this.dataDir, 'program.json'), () => this.unpair());
   private readonly speech = new SpeechLibrary(join(this.dataDir, 'speech'), this.server, () => `${this.store.settings.serverUrl}\u0000${this.sync.program.voice}`);
+  private readonly bells = new BellSoundLibrary(join(this.dataDir, 'bells'), this.server);
   private readonly reporter = new PlayedReporter(this.server, (id) => this.sync.forget([id]));
   private readonly coordinator = new BreakCoordinator(
     new BreakProgramComposer(join(assetsDir, 'bell.wav'), this.speech, existsSync),
@@ -35,6 +37,7 @@ class BreakBellApp implements PlayerController {
       volume: this.sync.program.volume,
       serverUrl: this.store.settings.serverUrl,
       bellFile: this.store.settings.bellFile,
+      serverBell: this.bells.ready(this.sync.program.bell),
     }),
     () => this.sync.now(),
     this.window,
@@ -47,6 +50,7 @@ class BreakBellApp implements PlayerController {
     () => this.sync.now(),
   );
   private tray: Tray | null = null;
+  private bellWarned = '';
   private heartbeat: NodeJS.Timeout | null = null;
   private player: PlayerState = { playing: false, label: '', title: '', kind: null };
 
@@ -58,6 +62,7 @@ class BreakBellApp implements PlayerController {
     this.sync.subscribe(() => {
       void this.reporter.flush();
       this.prepareAnnouncements();
+      this.fetchServerBell();
       this.publish();
     });
     this.sync.start();
@@ -100,12 +105,12 @@ class BreakBellApp implements PlayerController {
     return this.status();
   }
 
-  preferences(): LocalPreferences {
+  preferences(): PreferencesView {
     const { bellFile, launchAtLogin } = this.store.settings;
-    return { bellFile, launchAtLogin };
+    return { bellFile, launchAtLogin, serverBellName: this.sync.program.bell?.name ?? null };
   }
 
-  savePreferences(value: LocalPreferences): LocalPreferences {
+  savePreferences(value: LocalPreferences): PreferencesView {
     const saved = this.store.save({ ...this.store.settings, bellFile: value.bellFile, launchAtLogin: value.launchAtLogin });
     this.launcher.apply(saved.launchAtLogin);
     return this.preferences();
@@ -170,6 +175,15 @@ class BreakBellApp implements PlayerController {
   private publish(): void {
     this.window.status(this.status());
     this.refreshTray();
+  }
+
+  private fetchServerBell(): void {
+    const bell = this.sync.program.bell;
+    this.bells.fetch(bell).catch((error: Error) => {
+      if (!bell || this.bellWarned === bell.id) return;
+      this.bellWarned = bell.id;
+      this.window.warn(`Couldn't download the bell "${bell.name}", using the built-in one: ${error.message}`);
+    });
   }
 
   private prepareAnnouncements(): void {

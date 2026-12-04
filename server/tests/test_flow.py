@@ -165,3 +165,26 @@ def test_voice_choice_is_used_for_speech(client, monkeypatch):
     assert client.get("/api/admin/speech", params={"text": "Xin chào", "voice": "other"}).status_code == 200
     assert spoken == ["chi-lan", "other"]
 
+
+
+def test_admin_bell_reaches_every_player_and_can_be_reset(client):
+    login(client)
+    headers = pair_device(client, "Pantry speaker")
+    assert client.get("/api/device/bell", headers=headers).status_code == 404
+
+    saved = client.put("/api/admin/bell", files={"file": ("School chime.mp3", b"ID3-chime", "audio/mpeg")}).json()
+    assert saved["name"] == "School chime"
+    assert saved["id"].endswith(".mp3")
+    settings = client.get("/api/device/program", headers=headers).json()["settings"]
+    assert (settings["bell_id"], settings["bell_name"]) == (saved["id"], "School chime")
+    bell = client.get("/api/device/bell", headers=headers)
+    assert bell.content == b"ID3-chime"
+    assert bell.headers["content-type"] == "audio/mpeg"
+
+    client.put("/api/admin/settings", json={"volume": 0.5, "bell_id": "evil"})
+    assert client.get("/api/device/program", headers=headers).json()["settings"]["bell_id"] == saved["id"]
+
+    assert client.put("/api/admin/bell", files={"file": ("notes.txt", b"hello", "text/plain")}).status_code == 400
+    client.delete("/api/admin/bell")
+    assert client.get("/api/device/program", headers=headers).json()["settings"]["bell_id"] == ""
+    assert client.get("/api/device/bell", headers=headers).status_code == 404

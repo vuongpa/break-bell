@@ -4,6 +4,8 @@ const VIEWS = ['today', 'queue', 'breaks', 'players', 'sound'];
 const ICONS = {
   play: '<path d="M7 4.5v15l13-7.5z" fill="currentColor"/>',
   close: '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  bell: '<path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>',
   plus: '<path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
 };
@@ -443,9 +445,11 @@ function renderSound() {
   byId('volume-out').textContent = `${Math.round(Number(volume.value) * 100)}%`;
   byId('sound-conclusion').replaceChildren('Announcements read in ', h('span', { className: 'pen' }, voiceName(board.settings.voice)));
   const withMessage = board.schedules.filter((s) => s.message).length;
+  const bell = `Bell: ${board.settings.bell_id ? board.settings.bell_name : 'Built-in'}`;
   byId('sound-sub').textContent = withMessage
-    ? `${withMessage} of ${board.schedules.length} breaks have an announcement · same volume on every player`
-    : 'No break has an announcement yet. Add one in Breaks.';
+    ? `${bell} · ${withMessage} of ${board.schedules.length} breaks have an announcement · same on every player`
+    : `${bell} · No break has an announcement yet. Add one in Breaks.`;
+  renderBell();
   renderVoices();
 }
 
@@ -529,6 +533,77 @@ function removeBreak(schedule, button) {
 function removePlayer(player, button) {
   if (!confirm(`Remove ${player.name}? It stops ringing until you pair it again.`)) return;
   void mutate(() => api(`/api/admin/devices/${player.id}`, { method: 'DELETE' }), `Removed ${player.name}`, button);
+}
+
+const MAX_BELL_BYTES = 2 * 1024 * 1024;
+
+function bellState(text, tone = '') {
+  const state = byId('bell-state');
+  state.className = tone ? `note ${tone}` : 'note';
+  state.textContent = text;
+}
+
+function renderBell() {
+  const custom = Boolean(board.settings.bell_id);
+  const name = custom ? board.settings.bell_name : 'Built-in bell';
+  const file = h('input', { type: 'file', accept: 'audio/*', className: 'visually-hidden', id: 'bell-file', 'data-testid': 'bell-file', onchange: () => uploadBell(file, pick) });
+  const pick = h(
+    'label',
+    { className: 'voice-pick', htmlFor: 'bell-file' },
+    h('span', { className: 'plus' }, icon('upload')),
+    h('span', {}, custom ? 'Replace with another sound file' : 'Use your own sound file'),
+    h('span', { className: 'tag hint' }, 'MP3, WAV or M4A · up to 2 MB'),
+  );
+  byId('bell').replaceChildren(
+    h(
+      'li',
+      { className: 'voice', 'data-testid': 'bell-current' },
+      h('div', { className: 'voice-pick bell-now' }, h('span', { className: 'plus' }, icon('bell')), h('span', { className: 'voice-name' }, name), h('span', { className: 'tag' }, custom ? 'Uploaded' : 'Default')),
+      h('button', { type: 'button', className: 'icon-button', title: `Play ${name}`, 'aria-label': `Play ${name}`, onclick: (event) => playBell(event.currentTarget) }, icon('play')),
+      custom ? h('button', { type: 'button', className: 'icon-button', title: 'Delete it and go back to the built-in bell', 'aria-label': 'Delete it and go back to the built-in bell', onclick: (event) => resetBell(event.currentTarget) }, icon('close')) : h('span'),
+    ),
+    h('li', { className: 'voice add' }, file, pick),
+  );
+}
+
+async function playBell(button) {
+  const audio = byId('bell-audio');
+  if (!audio.paused) audio.pause();
+  audio.src = board.settings.bell_id ? `/api/admin/bell?v=${encodeURIComponent(board.settings.bell_id)}` : '/bell.wav';
+  try {
+    await busy(button, () => audio.play());
+    markPlaying(button, audio);
+  } catch (error) {
+    bellState(`Can't play the bell: ${error.message}`, 'bad');
+  }
+}
+
+async function uploadBell(input, label) {
+  const chosen = input.files[0];
+  if (!chosen) return;
+  if (chosen.size > MAX_BELL_BYTES) {
+    bellState(`${chosen.name} is larger than 2 MB. Trim it to a few seconds and try again.`, 'bad');
+    return;
+  }
+  const body = new FormData();
+  body.append('file', chosen);
+  bellState(`Uploading ${chosen.name}…`);
+  label.classList.add('busy');
+  try {
+    const saved = await api('/api/admin/bell', { method: 'PUT', body });
+    await refresh();
+    bellState(`Players switch to ${saved.name} within a minute, except ones with their own file in the app.`, 'ok');
+  } catch (error) {
+    bellState(error.message, 'bad');
+  } finally {
+    label.classList.remove('busy');
+  }
+}
+
+async function resetBell(button) {
+  if (!confirm(`Delete “${board.settings.bell_name}” and go back to the built-in bell?`)) return;
+  await mutate(() => api('/api/admin/bell', { method: 'DELETE' }), 'Players go back to the built-in bell', button);
+  bellState('');
 }
 
 async function loadVoices() {

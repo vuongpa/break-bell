@@ -13,9 +13,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .data_service import BellDataService, bell_data
-from .domain import MAX_MESSAGE, Device, Holiday, Schedule, Settings, ValidationError
+from .domain import MAX_BELL_BYTES, MAX_MESSAGE, Device, Holiday, Schedule, Settings, ValidationError
 from .gateways import SpeechUnavailable, TextToSpeechGateway, YouTubeOEmbedGateway
-from .services import BoardService, DeviceService, SongOrderService, utcnow
+from .services import BellSoundService, BoardService, DeviceService, SongOrderService, utcnow
 
 ADMIN_COOKIE = "bell_admin"
 WEB = Path(__file__).with_name("web")
@@ -234,6 +234,31 @@ async def delete_voice(voice_id: str, store: Data) -> dict:
     return {"ok": True}
 
 
+def bell_response(store: BellDataService) -> Response:
+    sound = BellSoundService(store).current()
+    if not sound:
+        raise HTTPException(404, "No custom bell, players use the built-in one")
+    return Response(sound.audio, media_type=sound.content_type, headers={"Cache-Control": "private, max-age=31536000, immutable"})
+
+
+@admin.get("/bell")
+def admin_bell(store: Data) -> Response:
+    return bell_response(store)
+
+
+@admin.put("/bell")
+async def replace_bell(file: Annotated[UploadFile, File()], store: Data) -> dict:
+    audio = await file.read(MAX_BELL_BYTES + 1)
+    sound = BellSoundService(store).replace(file.filename or "", file.content_type or "", audio)
+    return {"id": sound.id, "name": sound.name}
+
+
+@admin.delete("/bell")
+def reset_bell(store: Data) -> dict:
+    BellSoundService(store).reset()
+    return {"ok": True}
+
+
 @admin.post("/devices", status_code=201)
 def create_device(body: NameBody, store: Data) -> dict:
     created = DeviceService(store).create(body.name)
@@ -280,6 +305,11 @@ def program(store: Data, me: Annotated[Device, Depends(require_device)]) -> dict
 @device.post("/played")
 def played(body: PlayedBody, store: Data, me: Annotated[Device, Depends(require_device)]) -> dict:
     return {"claimed": DeviceService(store).played(me, body.request_id, body.schedule_id, body.starts_on)}
+
+
+@device.get("/bell")
+def device_bell(store: Data, me: Annotated[Device, Depends(require_device)]) -> Response:
+    return bell_response(store)
 
 
 @device.post("/speech")

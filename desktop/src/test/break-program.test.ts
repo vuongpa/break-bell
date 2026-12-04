@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BreakProgramComposer, type BreakRequest } from '../domain/break-program';
+import { parseProgram } from '../domain/parsing';
 
 const request: BreakRequest = {
   label: 'Morning break',
@@ -13,6 +14,7 @@ const request: BreakRequest = {
   volume: 0.8,
   serverUrl: 'https://bell.example.com',
   bellFile: null,
+  serverBell: null,
 };
 
 test('plays bell, announcement, then queued songs through the server player', async () => {
@@ -37,4 +39,25 @@ test('still rings when the voice service and custom bell fail', async () => {
   assert.deepEqual(program.tracks.map((t) => t.kind), ['bell', 'song', 'song']);
   assert.equal(program.tracks[0].url, 'file:///app/bell.wav');
   assert.equal(warnings.length, 3);
+});
+
+test('rings the admin bell unless this computer picked its own', async () => {
+  const composer = new BreakProgramComposer('/app/bell.wav', { audioFor: async () => '/cache/msg.mp3' }, () => true);
+  const fromAdmin = await composer.compose({ ...request, serverBell: '/data/bells/abc.mp3' });
+  assert.equal(fromAdmin.program.tracks[0].url, 'file:///data/bells/abc.mp3');
+  const local = await composer.compose({ ...request, serverBell: '/data/bells/abc.mp3', bellFile: '/music/gong.mp3' });
+  assert.equal(local.program.tracks[0].url, 'file:///music/gong.mp3');
+});
+
+test('falls back to the built-in bell until the admin bell is downloaded', async () => {
+  const composer = new BreakProgramComposer('/app/bell.wav', { audioFor: async () => '/cache/msg.mp3' }, (path) => path !== '/data/bells/abc.mp3');
+  const { program } = await composer.compose({ ...request, serverBell: '/data/bells/abc.mp3' });
+  assert.equal(program.tracks[0].url, 'file:///app/bell.wav');
+});
+
+test('reads the admin bell from the server and from the saved copy', () => {
+  const fromServer = parseProgram({ settings: { bell_id: '0123456789ab.mp3', bell_name: 'Chime' } });
+  assert.deepEqual(fromServer.bell, { id: '0123456789ab.mp3', name: 'Chime' });
+  assert.deepEqual(parseProgram(JSON.parse(JSON.stringify(fromServer))).bell, fromServer.bell);
+  assert.equal(parseProgram({ settings: { bell_id: '../../etc/passwd' } }).bell, null);
 });

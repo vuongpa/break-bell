@@ -36,8 +36,8 @@ Repo: `git@github.com:vuongpa/break-bell.git`. Làm lần lượt từ bước 1
 ### 1. Chạy test
 
 ```bash
-cd server && uv sync && uv run pytest -q          # 14 passed
-cd ../desktop && npm ci && npm run build && npm test   # 9 pass
+cd server && uv sync && uv run pytest -q          # 15 passed
+cd ../desktop && npm ci && npm run build && npm test   # 12 pass
 ```
 
 ### 2. Deploy server lên Vercel
@@ -95,7 +95,9 @@ Làm lần lượt cho từng máy:
 2. Trên máy phát, mở Break Bell → **Server address** = `https://<app>.vercel.app`, **Pairing code** = mã vừa có → **Connect**.
 3. Admin → Players phải thấy máy đó chấm xanh "Online" sau tối đa 30 giây.
 
-Trong app, **Settings** có: chọn file chuông riêng, bật mở cùng máy tính, ngắt kết nối. Âm lượng, giờ và lời nhắn chỉnh trong admin.
+Tiếng chuông chung cho cả 3 máy đổi ở admin → **Sound → Bell** (file âm thanh ≤ 2 MB). Máy phát tự tải chuông mới ở lần đồng bộ kế tiếp (tối đa 30 giây), chưa tải xong thì dùng chuông có sẵn.
+
+Trong app, **Settings** có: chọn file chuông riêng cho riêng máy đó (đè lên chuông của admin), bật mở cùng máy tính, ngắt kết nối. Âm lượng, giờ, lời nhắn, giọng đọc và tiếng chuông chung chỉnh trong admin.
 
 ### 5. Kịch bản chạy thử
 

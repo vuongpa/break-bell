@@ -71,6 +71,13 @@ export class BellServerGateway implements SpeechSynthesizer {
     );
   }
 
+  async bellSound(): Promise<Buffer> {
+    const response = await this.request('/api/device/bell', { method: 'GET' }, 60_000);
+    const audio = Buffer.from(await response.arrayBuffer());
+    if (audio.length === 0) throw new ServerError('The server returned an empty bell', null);
+    return audio;
+  }
+
   async synthesize(text: string): Promise<Buffer> {
     const response = await this.request('/api/device/speech', { method: 'POST', body: JSON.stringify({ text }) }, 300_000);
     const audio = Buffer.from(await response.arrayBuffer());

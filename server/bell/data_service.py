@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import os
 from dataclasses import dataclass, fields
@@ -7,7 +8,7 @@ from datetime import datetime
 
 import redis
 
-from .domain import Device, Holiday, PlayedSong, Schedule, Settings, SongRequest, starter_breaks
+from .domain import BellSound, Device, Holiday, PlayedSong, Schedule, Settings, SongRequest, starter_breaks
 
 HISTORY_SIZE = 200
 
@@ -22,6 +23,7 @@ KEYS = {
     "requests": "bell:requests",
     "history": "bell:history",
     "seeded": "bell:seeded",
+    "bell": "bell:sound",
 }
 
 
@@ -61,6 +63,23 @@ class BellDataService:
 
     def save_settings(self, settings: Settings) -> None:
         self.redis.set(KEYS["settings"], _dump(settings))
+
+    def bell_sound(self) -> BellSound | None:
+        raw = self.redis.get(KEYS["bell"])
+        if raw is None:
+            return None
+        data = json.loads(raw)
+        return BellSound(data["id"], data["name"], data["content_type"], base64.b64decode(data["audio"]))
+
+    def replace_bell_sound(self, sound: BellSound | None, settings: Settings) -> None:
+        pipe = self.redis.pipeline()
+        if sound:
+            payload = {"id": sound.id, "name": sound.name, "content_type": sound.content_type, "audio": base64.b64encode(sound.audio).decode()}
+            pipe.set(KEYS["bell"], json.dumps(payload))
+        else:
+            pipe.delete(KEYS["bell"])
+        pipe.set(KEYS["settings"], _dump(settings))
+        pipe.execute()
 
     def schedules(self) -> list[Schedule]:
         items = [_load(Schedule, raw) for raw in self.redis.hvals(KEYS["schedules"])]

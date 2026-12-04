@@ -24,6 +24,12 @@ export interface Program {
   queue: SongRequest[];
   volume: number;
   voice: string;
+  bell: ServerBell | null;
+}
+
+export interface ServerBell {
+  id: string;
+  name: string;
 }
 
 export interface Settings {
@@ -78,12 +84,16 @@ export interface LocalPreferences {
   launchAtLogin: boolean;
 }
 
+export interface PreferencesView extends LocalPreferences {
+  serverBellName: string | null;
+}
+
 export interface BellApi {
   status(): Promise<StatusView>;
   pair(serverUrl: string, code: string): Promise<StatusView>;
   unpair(): Promise<StatusView>;
-  preferences(): Promise<LocalPreferences>;
-  savePreferences(preferences: LocalPreferences): Promise<LocalPreferences>;
+  preferences(): Promise<PreferencesView>;
+  savePreferences(preferences: LocalPreferences): Promise<PreferencesView>;
   pickBellFile(): Promise<string | null>;
   syncNow(): Promise<StatusView>;
   rehearse(): Promise<void>;

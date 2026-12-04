@@ -10,6 +10,7 @@ from .domain import (
     MAX_DEDICATION,
     MAX_QUEUE,
     MAX_REQUESTER,
+    BellSound,
     Device,
     SongRequest,
     ValidationError,
@@ -179,3 +180,23 @@ class DeviceService:
     def played(self, device: Device, request_id: str, schedule_id: str, starts_on: str) -> bool:
         return self.data.claim_played(request_id, f"{starts_on}:{schedule_id}", device.id, utcnow())
 
+
+
+class BellSoundService:
+    def __init__(self, data: BellDataService) -> None:
+        self.data = data
+
+    def current(self) -> BellSound | None:
+        return self.data.bell_sound()
+
+    def replace(self, filename: str, content_type: str, audio: bytes) -> BellSound:
+        sound = BellSound.parse(filename, content_type, audio)
+        settings = self.data.settings()
+        settings.bell_id, settings.bell_name = sound.id, sound.name
+        self.data.replace_bell_sound(sound, settings)
+        return sound
+
+    def reset(self) -> None:
+        settings = self.data.settings()
+        settings.bell_id, settings.bell_name = "", ""
+        self.data.replace_bell_sound(None, settings)

@@ -146,14 +146,20 @@ function wirePreferences(api: BellApi): void {
   const dialog = byId<HTMLDialogElement>('preferences');
   const form = byId<HTMLFormElement>('preferences-form');
   const bellName = byId('bell-name');
+  const resetBell = byId('reset-bell');
   let bellFile: string | null = null;
+  let serverBellName: string | null = null;
+  const fallbackName = () => (serverBellName ? `${serverBellName} (from admin)` : 'Built-in bell');
   const setBell = (file: string | null) => {
     bellFile = file;
-    bellName.textContent = file ? fileName(file) : 'Default bell';
+    bellName.textContent = file ? fileName(file) : fallbackName();
     bellName.title = file ?? '';
+    resetBell.hidden = !file;
+    resetBell.textContent = serverBellName ? 'Use the admin bell' : 'Use the built-in bell';
   };
   byId('open-preferences').addEventListener('click', async () => {
     const preferences = await api.preferences();
+    serverBellName = preferences.serverBellName;
     setBell(preferences.bellFile);
     (form.elements.namedItem('launch') as HTMLInputElement).checked = preferences.launchAtLogin;
     dialog.showModal();
@@ -162,7 +168,7 @@ function wirePreferences(api: BellApi): void {
     const file = await api.pickBellFile();
     if (file) setBell(file);
   });
-  byId('reset-bell').addEventListener('click', () => setBell(null));
+  resetBell.addEventListener('click', () => setBell(null));
   byId('cancel-preferences').addEventListener('click', () => dialog.close());
   byId('unpair').addEventListener('click', async () => {
     if (!confirm('Disconnect this player? It stops ringing until you pair it again.')) return;

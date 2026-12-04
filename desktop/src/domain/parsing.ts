@@ -1,8 +1,9 @@
-import type { BreakSchedule, Program, Settings, SongRequest, Weekday } from '../shared/contract';
+import type { BreakSchedule, Program, ServerBell, Settings, SongRequest, Weekday } from '../shared/contract';
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
+const BELL_ID_PATTERN = /^[a-f0-9]{12}\.(mp3|wav|ogg|m4a|aac|webm|flac)$/;
 
 export const DEFAULT_SETTINGS: Settings = {
   serverUrl: '',
@@ -12,7 +13,7 @@ export const DEFAULT_SETTINGS: Settings = {
   launchAtLogin: true,
 };
 
-export const EMPTY_PROGRAM: Program = { schedules: [], holidays: [], queue: [], volume: 0.9, voice: '' };
+export const EMPTY_PROGRAM: Program = { schedules: [], holidays: [], queue: [], volume: 0.9, voice: '', bell: null };
 
 type Raw = Record<string, unknown>;
 
@@ -78,6 +79,13 @@ function parseSong(value: unknown): SongRequest | null {
   };
 }
 
+function parseBell(raw: Raw): ServerBell | null {
+  const settings = record(raw.settings);
+  const cached = record(raw.bell);
+  const id = text(settings.bell_id ?? cached.id);
+  return BELL_ID_PATTERN.test(id) ? { id, name: text(settings.bell_name ?? cached.name) || 'Custom bell' } : null;
+}
+
 export function parseProgram(value: unknown): Program {
   const raw = record(value);
   const list = <T>(items: unknown, parse: (item: unknown) => T | null): T[] =>
@@ -91,5 +99,6 @@ export function parseProgram(value: unknown): Program {
     queue: list(raw.queue, parseSong),
     volume: clamp(record(raw.settings).volume ?? raw.volume, 0, 1, EMPTY_PROGRAM.volume),
     voice: text(record(raw.settings).voice ?? raw.voice),
+    bell: parseBell(raw),
   };
 }
