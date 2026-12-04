@@ -566,3 +566,39 @@
 .view:not(.split) > * {
   max-width: 880px;
 }
+
+.boot {
+  padding: var(--s6);
+  color: var(--muted);
+}
+
+.voice-upload {
+  display: grid;
+  gap: var(--s3);
+  max-width: 420px;
+}
+
+.custom-voices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s1);
+  max-width: 420px;
+}
+
+.voice-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+#voice-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.break-list small .warn {
+  color: var(--warn);
+  font-weight: 600;
+}

@@ -4,8 +4,6 @@ import sys
 import wave
 from pathlib import Path
 
-from PIL import Image, ImageDraw
-
 OUT = Path(sys.argv[1])
 RATE = 44100
 NOTES = {"B3": 246.94, "E4": 329.63, "F#4": 369.99, "G#4": 415.30}
@@ -38,25 +36,4 @@ def bell():
             frames += struct.pack("<h", int(s / peak * 0.85 * fade * 32767))
         out.writeframes(bytes(frames))
 
-
-def draw_bell(size, fill, background):
-    scale = 4
-    s = size * scale
-    image = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    d = ImageDraw.Draw(image)
-    if background:
-        d.rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * 0.22), fill=background)
-    u = s / 100
-    d.ellipse([46 * u, 14 * u, 54 * u, 22 * u], fill=fill)
-    d.pieslice([24 * u, 18 * u, 76 * u, 70 * u], 180, 360, fill=fill)
-    d.polygon([(24 * u, 44 * u), (76 * u, 44 * u), (82 * u, 70 * u), (18 * u, 70 * u)], fill=fill)
-    d.rounded_rectangle([14 * u, 68 * u, 86 * u, 76 * u], radius=int(4 * u), fill=fill)
-    d.ellipse([42 * u, 76 * u, 58 * u, 88 * u], fill=fill)
-    return image.resize((size, size), Image.LANCZOS)
-
-
 bell()
-draw_bell(1024, (255, 253, 249, 255), (31, 95, 74, 255)).save(OUT / "icon.png")
-draw_bell(22, (0, 0, 0, 255), None).save(OUT / "trayTemplate.png")
-draw_bell(44, (0, 0, 0, 255), None).save(OUT / "trayTemplate@2x.png")
-draw_bell(32, (31, 95, 74, 255), None).save(OUT / "tray.png")

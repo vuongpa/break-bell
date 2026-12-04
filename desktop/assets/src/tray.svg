@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="1024" height="1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#77dfff"/>
+      <stop offset="1" stop-color="#00bffe"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00448c"/>
+      <stop offset="1" stop-color="#0052a0"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e55556"/>
+      <stop offset="1" stop-color="#df5153"/>
+    </linearGradient>
+    <mask id="hole">
+      <rect width="180" height="180" fill="#fff"/>
+      <circle cx="100" cy="126" r="48" fill="#000"/>
+      <path d="M132 104 L180 104 L180 180 L100 180 Z" fill="#000"/>
+    </mask>
+    <clipPath id="bellClip">
+      <path d="M90 88 C80 88 74 95 74 106 L74 118 C74 124 70 128 64 131 L64 136 L116 136 L116 131 C110 128 106 124 106 118 L106 106 C106 95 100 88 90 88 Z"/>
+    </clipPath>
+  </defs>
+  
+  <circle mask="url(#hole)" cx="90" cy="92" r="72" fill="url(#sea)"/>
+  <path fill="url(#sky)" d="M44 36 A73 73 0 0 1 161 112 A14.5 14.5 0 0 1 132 104 C138 82 126 66 106 64 C88 62 64 54 44 36 Z"/>
+  <g clip-path="url(#bellClip)">
+    <rect x="60" y="84" width="60" height="56" fill="url(#sun)"/>
+    <rect x="60" y="113" width="60" height="3.2" fill="#fff"/>
+    <rect x="60" y="121" width="60" height="3.2" fill="#fff"/>
+    <rect x="60" y="129" width="60" height="3.2" fill="#fff"/>
+  </g>
+  <circle cx="90" cy="84" r="3.4" fill="url(#sun)"/>
+  <circle cx="90" cy="143" r="5" fill="#df5153"/>
+</svg>

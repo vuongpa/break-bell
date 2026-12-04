@@ -104,7 +104,61 @@ button:disabled {
   line-height: 1.2;
 }
 
+html.loading::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 50;
+  background: linear-gradient(90deg, transparent, var(--pen), transparent) 0 0 / 40% 100% no-repeat;
+  animation: loading-bar 1s linear infinite;
+}
+
+@keyframes loading-bar {
+  from {
+    background-position: -40% 0;
+  }
+  to {
+    background-position: 140% 0;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.button.busy,
+.icon-button.busy {
+  position: relative;
+  color: transparent !important;
+  opacity: 1;
+}
+
+.button.busy::after,
+.icon-button.busy::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-color: #fff #fff transparent transparent;
+  animation: spin 0.7s linear infinite;
+}
+
+.button.quiet.busy::after,
+.button.subtle.busy::after,
+.button.danger.busy::after,
+.icon-button.busy::after {
+  border-color: var(--pen) var(--pen) transparent transparent;
+}
+
 .button {
+  position: relative;
   border: 0;
   border-radius: var(--r1);
   background: var(--pen);

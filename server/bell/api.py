@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, File, Form, Header, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -53,12 +53,15 @@ def client_key(request: Request) -> str:
     return hashlib.sha256(ip.encode()).hexdigest()[:16]
 
 
-async def speech(text: str) -> Response:
+MAX_VOICE_SAMPLE = 10 * 1024 * 1024
+
+
+async def speech(text: str, voice: str) -> Response:
     text = text.strip()
     if not text or len(text) > MAX_MESSAGE:
         raise HTTPException(400, "The message is empty or too long")
     try:
-        audio = await TextToSpeechGateway().synthesize(text)
+        audio = await TextToSpeechGateway().synthesize(text, voice)
     except SpeechUnavailable as error:
         raise HTTPException(502, str(error)) from error
     return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
@@ -192,9 +195,42 @@ def move_request(request_id: str, body: MoveBody, store: Data) -> dict:
     return {"ok": True}
 
 
-@admin.post("/queue/{request_id}/approve")
-def approve_request(request_id: str, store: Data) -> dict:
-    SongOrderService(store, YouTubeOEmbedGateway()).approve(request_id)
+@admin.get("/voices")
+async def list_voices() -> dict:
+    try:
+        voices = await TextToSpeechGateway().voices()
+    except SpeechUnavailable as error:
+        raise HTTPException(502, str(error)) from error
+    return {"voices": [v.__dict__ for v in voices]}
+
+
+@admin.post("/voices", status_code=201)
+async def add_voice(name: Annotated[str, Form(max_length=60)], file: Annotated[UploadFile, File()]) -> dict:
+    label = name.strip()
+    if not label:
+        raise HTTPException(400, "Give the voice a name")
+    audio = await file.read(MAX_VOICE_SAMPLE + 1)
+    if not audio:
+        raise HTTPException(400, "The recording is empty")
+    if len(audio) > MAX_VOICE_SAMPLE:
+        raise HTTPException(413, "The recording is larger than 10 MB")
+    try:
+        voice = await TextToSpeechGateway().add_voice(label, file.filename or "sample.wav", audio)
+    except SpeechUnavailable as error:
+        raise HTTPException(502, str(error)) from error
+    return voice.__dict__
+
+
+@admin.delete("/voices/{voice_id}")
+async def delete_voice(voice_id: str, store: Data) -> dict:
+    try:
+        await TextToSpeechGateway().delete_voice(voice_id)
+    except SpeechUnavailable as error:
+        raise HTTPException(502, str(error)) from error
+    settings = store.settings()
+    if settings.voice == voice_id:
+        settings.voice = ""
+        store.save_settings(settings)
     return {"ok": True}
 
 
@@ -221,8 +257,8 @@ def delete_device(device_id: str, store: Data) -> dict:
 
 
 @admin.get("/speech")
-async def admin_speech(text: str) -> Response:
-    return await speech(text)
+async def admin_speech(text: str, store: Data, voice: str | None = None) -> Response:
+    return await speech(text, store.settings().voice if voice is None else voice)
 
 
 @device.post("/pair")
@@ -247,8 +283,8 @@ def played(body: PlayedBody, store: Data, me: Annotated[Device, Depends(require_
 
 
 @device.post("/speech")
-async def device_speech(body: SpeechBody, me: Annotated[Device, Depends(require_device)]) -> Response:
-    return await speech(body.text)
+async def device_speech(body: SpeechBody, store: Data, me: Annotated[Device, Depends(require_device)]) -> Response:
+    return await speech(body.text, store.settings().voice)
 
 
 def create_app() -> FastAPI:

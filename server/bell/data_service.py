@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import fields
+from dataclasses import dataclass, fields
 from datetime import datetime
 
 import redis
@@ -35,6 +35,16 @@ def _load(cls, raw: str | bytes | None):
 
 def _dump(item) -> str:
     return json.dumps(item.to_dict() if hasattr(item, "to_dict") else item.__dict__, ensure_ascii=False)
+
+
+@dataclass
+class Snapshot:
+    settings: Settings
+    schedules: list[Schedule]
+    holidays: list[Holiday]
+    devices: list[Device]
+    queue: list[SongRequest]
+    history: list[dict]
 
 
 class BellDataService:
@@ -127,10 +137,6 @@ class BellDataService:
         pipe.zadd(KEYS["queue"], {request.id: position})
         pipe.execute()
 
-    def update_request(self, request: SongRequest) -> None:
-        if self.redis.hexists(KEYS["requests"], request.id):
-            self.redis.hset(KEYS["requests"], request.id, _dump(request))
-
     def remove_request(self, request_id: str) -> None:
         pipe = self.redis.pipeline()
         pipe.zrem(KEYS["queue"], request_id)
@@ -159,6 +165,27 @@ class BellDataService:
         pipe.ltrim(KEYS["history"], 0, HISTORY_SIZE - 1)
         pipe.execute()
         return True
+
+    def snapshot(self, history_limit: int = HISTORY_SIZE) -> Snapshot:
+        pipe = self.redis.pipeline(transaction=False)
+        pipe.get(KEYS["settings"])
+        pipe.hvals(KEYS["schedules"])
+        pipe.hvals(KEYS["holidays"])
+        pipe.hvals(KEYS["devices"])
+        pipe.zrange(KEYS["queue"], 0, -1)
+        pipe.hgetall(KEYS["requests"])
+        pipe.lrange(KEYS["history"], 0, history_limit - 1)
+        settings, schedules, holidays, devices, queue_ids, requests, history = pipe.execute()
+        text = lambda value: value.decode() if isinstance(value, bytes) else value
+        requests = {text(k): v for k, v in requests.items()}
+        return Snapshot(
+            settings=_load(Settings, settings) or Settings(),
+            schedules=sorted((_load(Schedule, raw) for raw in schedules), key=lambda s: s.minute_of_day),
+            holidays=sorted((_load(Holiday, raw) for raw in holidays), key=lambda h: h.day),
+            devices=sorted((_load(Device, raw) for raw in devices), key=lambda d: d.name),
+            queue=[r for r in (_load(SongRequest, requests.get(text(i))) for i in queue_ids) if r],
+            history=[json.loads(raw) for raw in history],
+        )
 
     def history(self, limit: int = HISTORY_SIZE) -> list[dict]:
         return [json.loads(raw) for raw in self.redis.lrange(KEYS["history"], 0, limit - 1)]

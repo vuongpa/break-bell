@@ -5,7 +5,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Protocol
 
-from .data_service import BellDataService
+from .data_service import BellDataService, Snapshot
 from .domain import (
     MAX_DEDICATION,
     MAX_QUEUE,
@@ -69,16 +69,9 @@ class SongOrderService:
             requester=name,
             dedication=clean(dedication, MAX_DEDICATION),
             created_at=now.isoformat(),
-            status="pending" if self.data.settings().require_approval else "queued",
         )
         self.data.enqueue(request, now.timestamp())
         return request
-
-    def approve(self, request_id: str) -> None:
-        for request in self.data.queue():
-            if request.id == request_id:
-                request.status = "queued"
-                self.data.update_request(request)
 
 
 class BoardService:
@@ -86,15 +79,26 @@ class BoardService:
         self.data = data
 
     def public_board(self, now: datetime) -> dict:
-        settings = self.data.settings()
-        schedules = self.data.schedules()
-        holidays = self.data.holidays()
-        queue = self.data.queue()
-        breaks = upcoming_breaks(schedules, holidays, now, settings.timezone, 30)
-        slots = estimate_slots(queue, breaks)
+        return self._public(self.data.snapshot(10), now)
+
+    def admin_board(self, now: datetime) -> dict:
+        snap = self.data.snapshot()
+        board = self._public(snap, now)
+        board["recent"] = snap.history[:10]
+        board["schedules"] = [s.to_dict() for s in snap.schedules]
+        board["holidays"] = [h.to_dict() for h in snap.holidays]
+        board["devices"] = [d.public_dict(now, OFFLINE_AFTER) for d in snap.devices]
+        board["settings"] = snap.settings.to_dict()
+        board["history"] = snap.history
+        return board
+
+    def _public(self, snap: Snapshot, now: datetime) -> dict:
+        settings = snap.settings
+        breaks = upcoming_breaks(snap.schedules, snap.holidays, now, settings.timezone, 30)
+        slots = estimate_slots(snap.queue, breaks)
         upcoming = breaks[0] if breaks else None
-        on_now = current_break(schedules, holidays, now, settings.timezone)
-        playing = next((d.now_playing for d in self.data.devices() if d.now_playing and d.public_dict(now, OFFLINE_AFTER)["online"]), "")
+        on_now = current_break(snap.schedules, snap.holidays, now, settings.timezone)
+        playing = next((d.now_playing for d in snap.devices if d.now_playing and d.public_dict(now, OFFLINE_AFTER)["online"]), "")
         return {
             "on_now": {**on_now.to_dict(), "now_playing": playing} if on_now else None,
             "now": now.isoformat(),
@@ -106,21 +110,10 @@ class BoardService:
                     "position": index + 1,
                     "expected_break": slots[r.id].to_dict() if r.id in slots else None,
                 }
-                for index, r in enumerate(q for q in queue if q.status == "queued")
+                for index, r in enumerate(snap.queue)
             ],
-            "pending_count": sum(1 for r in queue if r.status == "pending"),
-            "recent": self.data.history(10),
+            "recent": snap.history[:10],
         }
-
-    def admin_board(self, now: datetime) -> dict:
-        board = self.public_board(now)
-        board["pending"] = [r.to_dict() for r in self.data.queue() if r.status == "pending"]
-        board["schedules"] = [s.to_dict() for s in self.data.schedules()]
-        board["holidays"] = [h.to_dict() for h in self.data.holidays()]
-        board["devices"] = [d.public_dict(now, OFFLINE_AFTER) for d in self.data.devices()]
-        board["settings"] = self.data.settings().to_dict()
-        board["history"] = self.data.history()
-        return board
 
 
 class DeviceService:
@@ -170,15 +163,16 @@ class DeviceService:
         return {"server_time": now.isoformat()}
 
     def program(self, device: Device, now: datetime) -> dict:
-        settings = self.data.settings()
-        upcoming = next_break(self.data.schedules(), self.data.holidays(), now, settings.timezone)
+        snap = self.data.snapshot(1)
+        settings = snap.settings
+        upcoming = next_break(snap.schedules, snap.holidays, now, settings.timezone)
         return {
             "device": {"id": device.id, "name": device.name},
             "server_time": now.isoformat(),
             "settings": settings.to_dict(),
-            "schedules": [s.to_dict() for s in self.data.schedules()],
-            "holidays": [h.day for h in self.data.holidays()],
-            "queue": [r.to_dict() for r in self.data.queue() if r.status == "queued"],
+            "schedules": [s.to_dict() for s in snap.schedules],
+            "holidays": [h.day for h in snap.holidays],
+            "queue": [r.to_dict() for r in snap.queue],
             "next_break": upcoming.to_dict() if upcoming else None,
         }
 

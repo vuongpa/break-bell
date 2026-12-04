@@ -1,4 +1,4 @@
-import { agoText, api, byId, clock, dayLabel, h, longDate, songRow, untilText, slotLabel } from '/common.js';
+import { agoText, api, busy, byId, clock, dayLabel, h, longDate, songRow, untilText, slotLabel } from '/common.js';
 
 const VIEWS = ['today', 'queue', 'breaks', 'players'];
 const DAYS = [
@@ -13,6 +13,7 @@ const DAYS = [
 const UNDO_MS = 5000;
 
 let board = null;
+let voices = null;
 let selectedBreak = null;
 const hiddenRequests = new Set();
 
@@ -79,7 +80,7 @@ function playerRow(player, { compact }) {
     : h(
         'div',
         { className: 'actions' },
-        h('button', { className: 'button subtle', onclick: () => removePlayer(player) }, 'Remove'),
+        h('button', { className: 'button subtle', onclick: (event) => removePlayer(player, event.currentTarget) }, 'Remove'),
       );
   return h(
     'li',
@@ -142,7 +143,6 @@ function renderToday() {
     longDate(board.now, tz),
     paired.length ? `${paired.length - offline.length} of ${paired.length} players online` : 'No players paired yet',
     `${board.queue.length} songs queued`,
-    board.pending.length ? `${board.pending.length} waiting for approval` : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -182,29 +182,25 @@ function renderToday() {
 
   const upNext = board.queue.filter((s) => !hiddenRequests.has(s.id)).slice(0, 5);
   byId('today-queue').replaceChildren(
-    ...board.pending.map((s) => requestRow(s, { pending: true })),
     ...(upNext.length ? upNext.map((s) => requestRow(s)) : [h('li', { className: 'empty' }, 'Nobody has sent a song yet.')]),
   );
 }
 
-function requestRow(song, { pending = false, movable = false, first = false, last = false } = {}) {
+function requestRow(song, { movable = false, first = false, last = false } = {}) {
   const tz = board.timezone;
   const when = song.expected_break ? `${clock(song.expected_break.starts_at, tz)} ${dayLabel(song.expected_break.starts_at, tz, board.now)}` : null;
   const buttons = [];
-  if (pending) buttons.push(h('button', { className: 'button quiet', onclick: () => approve(song) }, 'Approve'));
   if (movable) {
-    buttons.push(h('button', { className: 'icon-button', title: 'Move up', 'aria-label': `Move ${song.title} up`, disabled: first, onclick: () => move(song, -1) }, '↑'));
-    buttons.push(h('button', { className: 'icon-button', title: 'Move down', 'aria-label': `Move ${song.title} down`, disabled: last, onclick: () => move(song, 1) }, '↓'));
+    buttons.push(h('button', { className: 'icon-button', title: 'Move up', 'aria-label': `Move ${song.title} up`, disabled: first, onclick: (event) => move(event.currentTarget, song, -1) }, '↑'));
+    buttons.push(h('button', { className: 'icon-button', title: 'Move down', 'aria-label': `Move ${song.title} down`, disabled: last, onclick: (event) => move(event.currentTarget, song, 1) }, '↓'));
   }
   buttons.push(h('button', { className: 'icon-button', title: 'Remove from queue', 'aria-label': `Remove ${song.title}`, 'data-testid': `remove-${song.id}`, onclick: () => removeRequest(song) }, '×'));
-  return songRow(song, { meta: pending ? 'needs approval' : movable ? null : when, actions: h('div', { className: 'actions' }, ...buttons) });
+  return songRow(song, { meta: movable ? null : when, actions: h('div', { className: 'actions' }, ...buttons) });
 }
 
 function renderQueue() {
   const queue = board.queue.filter((s) => !hiddenRequests.has(s.id));
   byId('queue-sub').textContent = `${queue.length} queued · about ${Math.max(1, Math.floor((board.schedules[0]?.duration_minutes ?? 10) / 4))} songs fit in a break`;
-  byId('pending-block').hidden = board.pending.length === 0;
-  byId('pending').replaceChildren(...board.pending.map((s) => requestRow(s, { pending: true })));
   byId('queue-list').replaceChildren(
     ...(queue.length
       ? queue.flatMap((s, i) => {
@@ -256,7 +252,7 @@ function renderBreaks() {
             'data-testid': `break-${s.id}`,
           },
           h('span', { className: 'at' }, s.time),
-          h('span', { className: 'what' }, s.label, h('small', {}, s.enabled ? `${s.duration_minutes} min · ${describeDays(s.weekdays)}` : 'Off')),
+          h('span', { className: 'what' }, s.label, h('small', {}, s.enabled ? `${s.duration_minutes} min · ${describeDays(s.weekdays)}` : 'Off', s.message ? '' : h('span', { className: 'warn' }, ' · no announcement'))),
         ),
       ),
     ),
@@ -270,7 +266,7 @@ function renderBreaks() {
             {},
             h('span', {}, new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d.day}T00:00:00Z`))),
             h('span', {}, d.label),
-            h('button', { className: 'icon-button', title: 'Remove day off', onclick: () => removeHoliday(d) }, '×'),
+            h('button', { className: 'icon-button', title: 'Remove day off', onclick: (event) => removeHoliday(d, event.currentTarget) }, '×'),
           ),
         )
       : [h('li', { className: 'empty' }, 'None yet.')]),
@@ -310,7 +306,7 @@ function renderBreakForm(schedule) {
     h(
       'div',
       { className: 'inline' },
-      h('button', { type: 'button', className: 'button quiet', onclick: (event) => listen(event.currentTarget, form.message.value, voice, preview) }, 'Listen'),
+      h('button', { type: 'button', className: 'button quiet', onclick: (event) => listen(event.currentTarget, form.message.value, voice, preview, board.settings.voice) }, 'Listen'),
       voice,
       preview,
     ),
@@ -318,12 +314,15 @@ function renderBreakForm(schedule) {
     h(
       'div',
       { className: 'form-foot' },
-      schedule ? h('button', { type: 'button', className: 'button danger', onclick: () => removeBreak(schedule) }, 'Delete break') : h('span'),
+      schedule ? h('button', { type: 'button', className: 'button danger', onclick: (event) => removeBreak(schedule, event.currentTarget) }, 'Delete break') : h('span'),
       h('button', { className: 'button', 'data-testid': 'break-save' }, 'Save'),
     ),
   );
   form.onsubmit = async (event) => {
     event.preventDefault();
+    const button = submitter(event);
+    button.disabled = true;
+    button.classList.add('busy');
     try {
       const saved = await api(`/api/admin/schedules/${value.id}`, {
         method: 'PUT',
@@ -341,21 +340,25 @@ function renderBreakForm(schedule) {
       await refresh();
     } catch (error) {
       toast(error.message);
+    } finally {
+      button.disabled = false;
+      button.classList.remove('busy');
     }
   };
 }
 
-async function listen(button, text, line, audio) {
+async function listen(button, text, line, audio, voiceId) {
   if (!text.trim()) {
     line.className = 'note bad';
     line.textContent = 'Write an announcement first.';
     return;
   }
   button.disabled = true;
+  button.classList.add('busy');
   line.className = 'note';
-  line.textContent = 'Preparing voice…';
+  line.textContent = 'Preparing voice… this can take up to a minute';
   try {
-    const response = await fetch(`/api/admin/speech?text=${encodeURIComponent(text)}`);
+    const response = await fetch(`/api/admin/speech?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceId ?? '')}`);
     if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail ?? 'The voice server failed');
     audio.src = URL.createObjectURL(await response.blob());
     await audio.play();
@@ -366,6 +369,7 @@ async function listen(button, text, line, audio) {
     line.textContent = error.message;
   } finally {
     button.disabled = false;
+    button.classList.remove('busy');
   }
 }
 
@@ -376,15 +380,15 @@ function renderPlayers() {
   const form = byId('settings-form');
   if (!form.dataset.dirty) {
     form.volume.value = board.settings.volume;
-    form.require_approval.checked = board.settings.require_approval;
   }
+  renderVoices();
   byId('volume-out').textContent = `${Math.round(Number(form.volume.value) * 100)}%`;
   byId('timezone').textContent = board.settings.timezone === 'Asia/Ho_Chi_Minh' ? 'Times are Vietnam time (GMT+7).' : `Times are ${board.settings.timezone.split('/').pop().replaceAll('_', ' ')} time.`;
 }
 
 function renderNav() {
   const offline = board.devices.filter((d) => d.paired && !d.online).length;
-  byId('nav-queue').textContent = board.queue.length + board.pending.length || '';
+  byId('nav-queue').textContent = board.queue.length || '';
   const players = byId('nav-players');
   players.textContent = offline ? `● ${offline}` : board.devices.length || '';
   players.title = offline ? `${offline} offline` : '';
@@ -410,14 +414,20 @@ async function refresh() {
   render();
 }
 
-async function mutate(action, success) {
-  try {
-    await action();
-    if (success) toast(success);
-  } catch (error) {
-    toast(error.message);
-  }
-  await refresh();
+async function mutate(action, success, button) {
+  await busy(button, async () => {
+    try {
+      await action();
+      if (success) toast(success);
+    } catch (error) {
+      toast(error.message);
+    }
+    await refresh().catch((error) => toast(error.message));
+  });
+}
+
+function submitter(event) {
+  return event.submitter ?? event.currentTarget.querySelector('button:not([type=button])');
 }
 
 function removeRequest(song) {
@@ -435,19 +445,77 @@ function removeRequest(song) {
   });
 }
 
-const move = (song, direction) => mutate(() => api(`/api/admin/queue/${song.id}/move`, { method: 'POST', body: { direction } }));
-const approve = (song) => mutate(() => api(`/api/admin/queue/${song.id}/approve`, { method: 'POST' }), `Approved “${song.title}”`);
-const removeHoliday = (day) => mutate(() => api(`/api/admin/holidays/${day.day}`, { method: 'DELETE' }));
-
-function removeBreak(schedule) {
-  if (!confirm(`Delete the ${schedule.time} break?`)) return;
-  selectedBreak = null;
-  void mutate(() => api(`/api/admin/schedules/${schedule.id}`, { method: 'DELETE' }), `Deleted the ${schedule.time} break`);
+function move(button, song, direction) {
+  const index = board.queue.findIndex((s) => s.id === song.id);
+  const target = index + direction;
+  if (index >= 0 && target >= 0 && target < board.queue.length) {
+    [board.queue[index], board.queue[target]] = [board.queue[target], board.queue[index]];
+    render();
+  }
+  void mutate(() => api(`/api/admin/queue/${song.id}/move`, { method: 'POST', body: { direction } }));
 }
 
-function removePlayer(player) {
+const removeHoliday = (day, button) => mutate(() => api(`/api/admin/holidays/${day.day}`, { method: 'DELETE' }), null, button);
+
+function removeBreak(schedule, button) {
+  if (!confirm(`Delete the ${schedule.time} break?`)) return;
+  selectedBreak = null;
+  void mutate(() => api(`/api/admin/schedules/${schedule.id}`, { method: 'DELETE' }), `Deleted the ${schedule.time} break`, button);
+}
+
+function removePlayer(player, button) {
   if (!confirm(`Remove ${player.name}? It stops ringing until you pair it again.`)) return;
-  void mutate(() => api(`/api/admin/devices/${player.id}`, { method: 'DELETE' }), `Removed ${player.name}`);
+  void mutate(() => api(`/api/admin/devices/${player.id}`, { method: 'DELETE' }), `Removed ${player.name}`, button);
+}
+
+async function loadVoices() {
+  try {
+    voices = (await api('/api/admin/voices')).voices;
+  } catch (error) {
+    voices = { error: error.message };
+  }
+  renderVoices();
+}
+
+function renderVoices() {
+  const select = byId('voice-select');
+  const list = byId('custom-voices');
+  const state = byId('voice-state');
+  if (!voices) {
+    state.textContent = 'Loading voices…';
+    return;
+  }
+  if (voices.error) {
+    select.replaceChildren(h('option', { value: board.settings.voice }, board.settings.voice || 'Default voice'));
+    state.className = 'note bad';
+    state.textContent = `Couldn't load voices: ${voices.error}`;
+    return;
+  }
+  state.textContent = '';
+  const chosen = board.settings.voice;
+  select.replaceChildren(
+    h('option', { value: '' }, 'Default voice'),
+    ...voices.map((v) => h('option', { value: v.id, selected: v.id === chosen }, v.custom ? `${v.name} (uploaded)` : v.name)),
+  );
+  select.value = voices.some((v) => v.id === chosen) ? chosen : '';
+  const custom = voices.filter((v) => v.custom);
+  list.replaceChildren(
+    ...custom.map((v) =>
+      h(
+        'li',
+        { className: 'voice-row' },
+        h('span', {}, v.name),
+        h('button', { type: 'button', className: 'button subtle', onclick: (event) => removeVoice(v, event.currentTarget) }, 'Delete'),
+      ),
+    ),
+  );
+  list.hidden = custom.length === 0;
+}
+
+async function removeVoice(voice, button) {
+  if (!confirm(`Delete the voice “${voice.name}”?`)) return;
+  await mutate(() => api(`/api/admin/voices/${encodeURIComponent(voice.id)}`, { method: 'DELETE' }), `Deleted ${voice.name}`, button);
+  await loadVoices();
 }
 
 function wireForms() {
@@ -458,12 +526,12 @@ function wireForms() {
   byId('holiday-form').addEventListener('submit', (event) => {
     event.preventDefault();
     const form = event.currentTarget;
-    void mutate(() => api('/api/admin/holidays', { method: 'PUT', body: { day: form.day.value, label: form.label.value } }), 'Day off added').then(() => form.reset());
+    void mutate(() => api('/api/admin/holidays', { method: 'PUT', body: { day: form.day.value, label: form.label.value } }), 'Day off added', submitter(event)).then(() => form.reset());
   });
   byId('add-player').addEventListener('submit', (event) => {
     event.preventDefault();
     const form = event.currentTarget;
-    void mutate(() => api('/api/admin/devices', { method: 'POST', body: { name: form.name.value } })).then(() => form.reset());
+    void mutate(() => api('/api/admin/devices', { method: 'POST', body: { name: form.name.value } }), null, submitter(event)).then(() => form.reset());
   });
   const settings = byId('settings-form');
   settings.addEventListener('input', () => {
@@ -474,9 +542,36 @@ function wireForms() {
     event.preventDefault();
     delete settings.dataset.dirty;
     void mutate(
-      () => api('/api/admin/settings', { method: 'PUT', body: { volume: Number(settings.volume.value), require_approval: settings.require_approval.checked } }),
+      () => api('/api/admin/settings', { method: 'PUT', body: { volume: Number(settings.volume.value), voice: settings.voice.value } }),
       'Playback settings saved',
+      submitter(event),
     );
+  });
+  byId('voice-listen').addEventListener('click', (event) => {
+    const sample = board.schedules.find((s) => s.message)?.message || 'Đã đến giờ giải lao. Mọi người đứng dậy vận động mười phút nhé.';
+    void listen(event.currentTarget, sample, byId('voice-state'), byId('voice-audio'), settings.voice.value);
+  });
+  byId('voice-upload').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const body = new FormData(form);
+    const state = byId('voice-state');
+    state.className = 'note';
+    state.textContent = 'Uploading and learning the voice… this can take a minute';
+    void busy(submitter(event), async () => {
+      try {
+        const voice = await api('/api/admin/voices', { method: 'POST', body });
+        form.reset();
+        state.className = 'note ok';
+        state.textContent = `Added “${voice.name}”. Pick it above and press Save.`;
+        await loadVoices();
+        settings.voice.value = voice.id;
+        settings.dataset.dirty = '1';
+      } catch (error) {
+        state.className = 'note bad';
+        state.textContent = error.message;
+      }
+    });
   });
   byId('sign-out').addEventListener('click', async () => {
     await api('/api/session', { method: 'DELETE' });
@@ -485,8 +580,12 @@ function wireForms() {
   byId('login-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     try {
-      await api('/api/session', { method: 'POST', body: { password: event.currentTarget.password.value } });
-      await start();
+      const button = submitter(event);
+      const password = event.currentTarget.password.value;
+      await busy(button, async () => {
+        await api('/api/session', { method: 'POST', body: { password } });
+        await start();
+      });
     } catch (error) {
       byId('login-error').textContent = error.message;
     }
@@ -498,13 +597,16 @@ async function start() {
     await refresh();
   } catch (error) {
     if (error.status !== 401) throw error;
+    byId('boot').hidden = true;
     byId('login').hidden = false;
     byId('shell').hidden = true;
     return;
   }
   byId('login').hidden = true;
   byId('shell').hidden = false;
+  byId('boot').hidden = true;
   showView();
+  void loadVoices();
 }
 
 wireForms();

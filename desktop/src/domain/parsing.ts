@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS: Settings = {
   launchAtLogin: true,
 };
 
-export const EMPTY_PROGRAM: Program = { schedules: [], holidays: [], queue: [], volume: 0.9 };
+export const EMPTY_PROGRAM: Program = { schedules: [], holidays: [], queue: [], volume: 0.9, voice: '' };
 
 type Raw = Record<string, unknown>;
 
@@ -90,5 +90,6 @@ export function parseProgram(value: unknown): Program {
     holidays,
     queue: list(raw.queue, parseSong),
     volume: clamp(record(raw.settings).volume ?? raw.volume, 0, 1, EMPTY_PROGRAM.volume),
+    voice: text(record(raw.settings).voice ?? raw.voice),
   };
 }

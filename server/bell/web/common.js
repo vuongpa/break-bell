@@ -16,12 +16,40 @@ export function byId(id) {
   return document.getElementById(id);
 }
 
+let inflight = 0;
+
+function track(delta) {
+  inflight += delta;
+  document.documentElement.classList.toggle('loading', inflight > 0);
+}
+
+export async function busy(button, work) {
+  if (!button) return work();
+  button.disabled = true;
+  button.classList.add('busy');
+  button.setAttribute('aria-busy', 'true');
+  try {
+    return await work();
+  } finally {
+    button.disabled = false;
+    button.classList.remove('busy');
+    button.removeAttribute('aria-busy');
+  }
+}
+
 export async function api(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...(options.headers ?? {}) },
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-  });
+  const form = options.body instanceof FormData;
+  track(1);
+  let response;
+  try {
+    response = await fetch(path, {
+      ...options,
+      headers: form ? options.headers : { 'Content-Type': 'application/json', ...(options.headers ?? {}) },
+      body: options.body === undefined || form ? options.body : JSON.stringify(options.body),
+    });
+  } finally {
+    track(-1);
+  }
   const body = response.headers.get('content-type')?.includes('json') ? await response.json() : null;
   if (!response.ok) {
     const detail = Array.isArray(body?.detail) ? 'Please check the form' : body?.detail;

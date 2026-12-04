@@ -4,11 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Break Bell · Admin</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/base.css" />
     <link rel="stylesheet" href="/admin.css" />
     <script type="module" src="/admin.js"></script>
   </head>
   <body>
+    <p class="boot" id="boot" role="status">Loading…</p>
     <main class="login" id="login" hidden>
       <form class="login-card" id="login-form">
         <h1>Break Bell</h1>
@@ -63,10 +66,6 @@
           <h1>Queue</h1>
           <p class="muted" id="queue-sub"></p>
         </header>
-        <section class="block" id="pending-block" hidden>
-          <h2>Waiting for approval</h2>
-          <ol class="list" id="pending"></ol>
-        </section>
         <section class="block">
           <h2>Queued</h2>
           <ol class="list" id="queue-list" data-testid="admin-queue"></ol>
@@ -113,13 +112,33 @@
               <span>Volume on every player <output id="volume-out"></output></span>
               <input name="volume" type="range" min="0" max="1" step="0.05" data-testid="settings-volume" />
             </label>
-            <label class="check">
-              <input name="require_approval" type="checkbox" data-testid="settings-approval" />
-              <span>Approve songs before they join the queue</span>
+            <label class="field">
+              <span>Announcement voice</span>
+              <div class="inline">
+                <select class="input" name="voice" id="voice-select" data-testid="settings-voice"></select>
+                <button type="button" class="button quiet" id="voice-listen" data-testid="voice-listen">Listen</button>
+              </div>
             </label>
+            <audio id="voice-audio" hidden></audio>
             <p class="muted small" id="timezone"></p>
-            <div><button class="button" data-testid="settings-save">Save</button> <span class="note" id="settings-result"></span></div>
+            <div><button class="button" data-testid="settings-save">Save</button></div>
           </form>
+          <p class="note" id="voice-state" role="status"></p>
+        </section>
+        <section class="block">
+          <h2>Add a voice</h2>
+          <form class="voice-upload" id="voice-upload" data-testid="voice-upload">
+            <label class="field">
+              <span>Voice name</span>
+              <input class="input" name="name" maxlength="60" required placeholder="e.g. Chị Lan" data-testid="voice-name" />
+            </label>
+            <label class="field">
+              <span>Recording, 5–15 s of clear speech (wav, mp3, m4a)</span>
+              <input class="input" name="file" type="file" accept="audio/*" required data-testid="voice-file" />
+            </label>
+            <div><button class="button quiet" data-testid="voice-add">Upload voice</button></div>
+          </form>
+          <ol class="custom-voices" id="custom-voices" hidden></ol>
         </section>
       </section>
     </div>

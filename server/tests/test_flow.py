@@ -101,15 +101,6 @@ def test_orders_reject_duplicates_and_floods(client):
     assert order(client, "ddddddddddd", ip="9.9.9.9").status_code == 201
 
 
-def test_approval_mode_holds_orders_until_admin_approves(client):
-    login(client)
-    client.put("/api/admin/settings", json={"require_approval": True})
-    song = order(client, "aaaaaaaaaaa").json()
-    assert client.get("/api/board").json()["queue"] == []
-    client.post(f"/api/admin/queue/{song['id']}/approve")
-    assert [s["id"] for s in client.get("/api/board").json()["queue"]] == [song["id"]]
-
-
 @pytest.mark.parametrize(
     "link",
     ["https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1", "https://youtu.be/dQw4w9WgXcQ?si=x", "youtube.com/shorts/dQw4w9WgXcQ", "dQw4w9WgXcQ"],
@@ -158,3 +149,19 @@ def test_board_shows_the_break_in_progress(client, monkeypatch):
     assert board["on_now"]["schedule"]["time"] == "15:00"
     assert board["on_now"]["now_playing"] == "Alan Walker - Faded"
     assert board["next_break"]["starts_at"].startswith("2026-12-11T15:00")
+
+
+def test_voice_choice_is_used_for_speech(client, monkeypatch):
+    spoken = []
+
+    async def synthesize(self, text, voice=""):
+        spoken.append(voice)
+        return b"mp3"
+
+    monkeypatch.setattr(api.TextToSpeechGateway, "synthesize", synthesize)
+    login(client)
+    assert client.put("/api/admin/settings", json={"voice": "chi-lan"}).json()["voice"] == "chi-lan"
+    assert client.get("/api/admin/speech", params={"text": "Xin chào"}).status_code == 200
+    assert client.get("/api/admin/speech", params={"text": "Xin chào", "voice": "other"}).status_code == 200
+    assert spoken == ["chi-lan", "other"]
+

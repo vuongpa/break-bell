@@ -4,7 +4,6 @@ import re
 import uuid
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
-from typing import Literal
 from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
 
@@ -16,7 +15,6 @@ MAX_DEDICATION = 120
 MAX_MESSAGE = 1000
 MAX_QUEUE = 200
 
-RequestStatus = Literal["pending", "queued"]
 
 
 class ValidationError(ValueError):
@@ -97,7 +95,6 @@ class SongRequest:
     requester: str
     dedication: str
     created_at: str
-    status: RequestStatus = "queued"
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -147,7 +144,7 @@ class Device:
 @dataclass
 class Settings:
     volume: float = 0.9
-    require_approval: bool = False
+    voice: str = ""
     timezone: str = "Asia/Ho_Chi_Minh"
 
     @classmethod
@@ -160,7 +157,7 @@ class Settings:
             raise ValidationError("Unknown time zone") from error
         return cls(
             volume=min(1.0, max(0.0, float(volume))),
-            require_approval=bool(raw.get("require_approval", current.require_approval)),
+            voice=clean(str(raw.get("voice", current.voice) or ""), 100),
             timezone=str(timezone),
         )
 
@@ -249,7 +246,7 @@ INTRO_SECONDS = 30
 
 def estimate_slots(queue: list[SongRequest], breaks: list[NextBreak]) -> dict[str, NextBreak]:
     slots: dict[str, NextBreak] = {}
-    waiting = [r for r in queue if r.status == "queued"]
+    waiting = list(queue)
     for upcoming in breaks:
         seconds = upcoming.schedule.duration_minutes * 60 - INTRO_SECONDS
         capacity = len(waiting) if upcoming.schedule.duration_minutes == 0 else max(1, seconds // (SONG_ESTIMATE_MINUTES * 60))
@@ -263,8 +260,24 @@ def estimate_slots(queue: list[SongRequest], breaks: list[NextBreak]) -> dict[st
 
 def starter_breaks() -> list[Schedule]:
     return [
-        Schedule.parse({"time": "10:00", "label": "Morning break", "weekdays": [1, 2, 3, 4, 5], "duration_minutes": 10}, "morning"),
-        Schedule.parse({"time": "15:00", "label": "Afternoon break", "weekdays": [1, 2, 3, 4, 5], "duration_minutes": 10}, "afternoon"),
+        Schedule.parse(
+            {
+                "time": "10:00",
+                "label": "Morning break",
+                "weekdays": [1, 2, 3, 4, 5],
+                "duration_minutes": 10,
+            },
+            "morning",
+        ),
+        Schedule.parse(
+            {
+                "time": "15:00",
+                "label": "Afternoon break",
+                "weekdays": [1, 2, 3, 4, 5],
+                "duration_minutes": 10,
+            },
+            "afternoon",
+        ),
     ]
 
 

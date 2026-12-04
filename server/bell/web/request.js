@@ -88,7 +88,6 @@ async function refresh() {
 
 function confirmation(request) {
   const slot = board.queue.find((song) => song.id === request.id)?.expected_break;
-  if (request.status === 'pending') return `Got it. “${request.title}” is waiting for an admin to approve it.`;
   return slot
     ? `Got it. “${request.title}” plays at ${slotLabel(slot, board.timezone, board.now)}.`
     : `Got it. “${request.title}” is in the queue.`;

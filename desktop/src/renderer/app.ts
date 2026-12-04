@@ -68,7 +68,10 @@ function renderBoard(status: StatusView): void {
 
   const [syncText, syncTone] = describeSync(status.sync);
   setTone('sync-state', syncText, syncTone);
-  if (status.messageReady === null) setTone('message-state', 'None for the next break', 'ok');
+  byId('rehearse-hint').textContent = status.rehearsalMessage
+    ? `Reads: “${status.rehearsalMessage}”`
+    : 'No announcement set in any break, so only the bell and music play.';
+  if (status.messageReady === null) setTone('message-state', 'None for the next break', 'warn');
   else setTone('message-state', status.messageReady ? 'Ready' : 'Preparing voice…', status.messageReady ? 'ok' : 'warn');
   const drift = Math.abs(status.clockOffsetMs) / 1000;
   setTone('clock-state', drift < 1 ? 'In sync' : `Corrected by ${drift.toFixed(1)} s`, drift > 30 ? 'warn' : 'ok');

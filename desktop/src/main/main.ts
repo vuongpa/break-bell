@@ -26,7 +26,7 @@ class BreakBellApp implements PlayerController {
   private readonly window = new BellWindow(distDir, join(assetsDir, 'icon.png'));
   private readonly server = new BellServerGateway(() => this.store.settings);
   private readonly sync = new ProgramSync(this.server, join(this.dataDir, 'program.json'), () => this.unpair());
-  private readonly speech = new SpeechLibrary(join(this.dataDir, 'speech'), this.server, () => this.store.settings.serverUrl);
+  private readonly speech = new SpeechLibrary(join(this.dataDir, 'speech'), this.server, () => `${this.store.settings.serverUrl}\u0000${this.sync.program.voice}`);
   private readonly reporter = new PlayedReporter(this.server, (id) => this.sync.forget([id]));
   private readonly coordinator = new BreakCoordinator(
     new BreakProgramComposer(join(assetsDir, 'bell.wav'), this.speech, existsSync),
@@ -78,6 +78,7 @@ class BreakBellApp implements PlayerController {
       queue: this.waitingSongs(),
       sync: this.sync.state,
       messageReady: next?.schedule.message ? this.speech.has(next.schedule.message) : null,
+      rehearsalMessage: this.rehearsalSource()?.message ?? '',
       clockOffsetMs: this.sync.clockOffsetMs,
     };
   }
@@ -116,8 +117,14 @@ class BreakBellApp implements PlayerController {
   }
 
   async rehearse(): Promise<void> {
-    const next = nextBreak(this.timetable(), this.sync.now());
-    await this.coordinator.rehearse(next?.schedule.label ?? 'Break', next?.schedule.message ?? '');
+    const source = this.rehearsalSource();
+    await this.coordinator.rehearse(source?.label ?? 'Break', source?.message ?? '');
+  }
+
+  private rehearsalSource() {
+    const next = nextBreak(this.timetable(), this.sync.now())?.schedule;
+    if (next?.message) return next;
+    return this.sync.program.schedules.find((s) => s.enabled && s.message) ?? next;
   }
 
   stop(): void {

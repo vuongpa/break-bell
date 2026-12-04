@@ -23,6 +23,7 @@ export interface Program {
   holidays: string[];
   queue: SongRequest[];
   volume: number;
+  voice: string;
 }
 
 export interface Settings {
@@ -68,6 +69,7 @@ export interface StatusView {
   queue: SongRequest[];
   sync: SyncState;
   messageReady: boolean | null;
+  rehearsalMessage: string;
   clockOffsetMs: number;
 }
 
