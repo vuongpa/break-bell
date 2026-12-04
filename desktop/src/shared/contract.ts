@@ -110,6 +110,7 @@ export interface BellApi {
   checkUpdate(): Promise<UpdateState>;
   installUpdate(): Promise<void>;
   onUpdate(listener: (state: UpdateState) => void): void;
+  reportSettingsOpen(open: boolean): void;
   rehearse(): Promise<void>;
   stop(): Promise<void>;
   reportPlayer(state: PlayerState): void;

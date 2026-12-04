@@ -12,6 +12,7 @@ const api: BellApi = {
   syncNow: () => ipcRenderer.invoke(Channel.SyncNow),
   checkUpdate: () => ipcRenderer.invoke(Channel.CheckUpdate),
   installUpdate: () => ipcRenderer.invoke(Channel.InstallUpdate),
+  reportSettingsOpen: (open) => ipcRenderer.send(Channel.SettingsOpen, open),
   rehearse: () => ipcRenderer.invoke(Channel.Rehearse),
   stop: () => ipcRenderer.invoke(Channel.Stop),
   reportPlayer: (state) => ipcRenderer.send(Channel.PlayerState, state),

@@ -86,20 +86,20 @@
             <button type="button" class="button quiet" id="pick-bell" data-testid="pick-bell">Choose file</button>
             <button type="button" class="button quiet" id="reset-bell" hidden>Use the built-in bell</button>
           </div>
+          <p class="muted small">A file chosen here overrides the admin's bell on this computer only.</p>
         </div>
         <label class="check">
           <input type="checkbox" name="launch" data-testid="launch-at-login" />
           <span>Open Break Bell when this computer starts</span>
         </label>
-        <div class="field">
-          <span>App version</span>
+        <div class="field update-block">
+          <span>Version</span>
           <div class="inline">
             <span class="file-name" id="app-version"></span>
             <button type="button" class="button quiet" id="update-button" data-testid="update-button">Check for updates</button>
           </div>
           <p class="muted small" id="update-state" role="status"></p>
         </div>
-        <p class="muted small">The admin page sets the bell for every player. Choose a file here only to override it on this computer. Volume, breaks and announcements are also set in the admin page.</p>
         <div class="dialog-foot">
           <button type="button" class="button danger" id="unpair" data-testid="unpair">Disconnect this player</button>
           <div class="inline">

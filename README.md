@@ -1,152 +1,93 @@
 # Break Bell
 
-Chuông giải lao của công ty: 10:00 và 15:00, mỗi lượt 10 phút, từ thứ Hai tới thứ Sáu. Đến giờ, máy phát rung chuông, đọc lời nhắn bằng giọng TTS, rồi phát các bài YouTube mọi người đã order. Hết 10 phút thì nhạc nhỏ dần rồi tắt.
+An office break bell. At each break, every player computer rings the bell together. Then it reads the announcement aloud, reads each song's dedication, and plays the YouTube songs colleagues sent in. When the break is over, the music fades out.
 
 ```
- điện thoại / laptop ──► https://<app>.vercel.app/        trang order (công khai)
- admin               ──► https://<app>.vercel.app/admin   giờ chuông, lời nhắn, hàng chờ, máy phát
-                                   │
-                         FastAPI (server/) + Upstash Redis
-                                   │  ghép mã, heartbeat 30 s, lịch + hàng chờ
-             ┌─────────────────────┼─────────────────────┐
-        Floor 3 speaker      Pantry speaker      Meeting room speaker   (app desktop/, Electron)
+ phone / laptop ──► https://<your-app>/        request page (public)
+ admin          ──► https://<your-app>/admin   breaks, queue, players, sound
+                              │
+                    FastAPI (server/) + Redis
+                              │  pairing, heartbeat, schedule and queue sync
+          ┌───────────────────┼───────────────────┐
+     Player A            Player B            Player C        (desktop/, Electron)
 ```
 
-- Cả 3 máy phát dùng chung một lịch và một hàng chờ, phát giống hệt nhau. Bài nào máy đầu tiên báo đã phát thì bị gỡ khỏi hàng chờ một lần duy nhất.
-- Máy phát tự bù lệch giờ theo server, cache lời nhắn sẵn, và vẫn rung đúng giờ khi mất mạng (dùng bản lịch đã lưu gần nhất).
-- Ngày nghỉ (Days off) thì không rung.
+## Features
 
-| Thư mục | Nội dung |
+- **Shared schedule and queue.** All players follow one schedule and one queue. When a song starts on one player, it leaves the queue once, so no player repeats it.
+- **Works offline.** Players correct for clock drift and keep the last schedule. They still ring on time when the network is down.
+- **Spoken announcements.** Each break can have an announcement. Each song can have a dedication, read as "Lời nhắn của <name>: <note>" before the song. Players prepare the speech ahead of time and cache it.
+- **Sound settings for every player.** The admin page sets the volume, the voice, and the bell sound. Admins can also upload a voice sample to clone a voice, or a custom bell file.
+- **Days off.** On days marked as off, the bell doesn't ring.
+- **Auto-update on Windows.** Installed players check for a new release every hour. They install it when no break is on.
+
+| Folder | Contents |
 |---|---|
-| `server/` | FastAPI + trang web tĩnh (`bell/web`). Deploy lên Vercel. |
-| `desktop/` | App máy phát Electron + TypeScript cho macOS / Windows / Ubuntu. |
-| `design/` | domain, brief, ảnh chụp, 3 bản review giao diện. |
+| `server/` | FastAPI app, plus the request and admin pages (`bell/web`). Deploys to Vercel. |
+| `desktop/` | Electron + TypeScript player app for Windows, macOS and Linux. |
+| `design/` | Domain model, design brief and UI review notes. |
 
----
+## Install a player
 
-## Việc cho Claude trên Mac
+1. Download `Break-Bell-Setup-<version>.exe` from [Releases](https://github.com/vuongpa/break-bell/releases/latest) and run it. The app isn't code-signed, so Windows SmartScreen asks first. Choose **More info → Run anyway**.
+2. In the admin page, open **Players**, type a name and choose **Add player**. A 6-character pairing code appears. It's valid for 30 minutes.
+3. In the app, enter the server address and the code, then choose **Connect**. The player shows as online in the admin page within 30 seconds.
 
-Repo: `git@github.com:vuongpa/break-bell.git`. Làm lần lượt từ bước 1 tới bước 5. Bước nào lỗi thì đọc mục "Gỡ lỗi" ở cuối.
+Choose **Settings** in the app to:
 
-### 0. Cần có
+- pick a bell file for this computer only,
+- start the app with the computer,
+- check for updates,
+- disconnect the player.
 
-- Node 20 trở lên, `uv` (`brew install uv`), Vercel CLI (`npm i -g vercel`). Đăng nhập Vercel bằng `vercel login`.
-- Repo này. Nếu chưa có remote thì chép cả thư mục `school-bell` từ X99 sang (bỏ `node_modules`, `.venv`, `release`, `dist`).
+## Deploy the server
 
-### 1. Chạy test
-
-```bash
-cd server && uv sync && uv run pytest -q          # 15 passed
-cd ../desktop && npm ci && npm run build && npm test   # 12 pass
-```
-
-### 2. Deploy server lên Vercel
+The server is a Python FastAPI app that runs on Vercel and stores its data in Redis (for example Upstash).
 
 ```bash
 cd server
-vercel link            # tạo project mới, ví dụ "break-bell". Root directory = server
-```
-
-Trong Vercel dashboard của project:
-
-1. **Storage → Marketplace → Upstash for Redis → Create**, rồi connect vào project. Upstash sẽ tự thêm `REDIS_URL` hoặc `KV_URL`. Server nhận cả hai.
-2. **Settings → Environment Variables** (Production):
-
-| Biến | Giá trị |
-|---|---|
-| `ADMIN_PASSWORD` | mật khẩu admin, tự đặt |
-| `TTS_BASE_URL` | `https://x99.tailc66c29.ts.net/tts-api` |
-| `TTS_API_KEY` | key của API TTS (lấy từ người dùng, không ghi vào repo) |
-| `TTS_VOICE` | để trống để dùng giọng mặc định |
-
-```bash
+vercel link        # root directory: server
 vercel deploy --prod
 ```
 
-Kiểm tra:
+Set these environment variables in the project:
 
-```bash
-curl -s https://<app>.vercel.app/api/board | head -c 300   # có "next_break"
-```
+| Variable | Purpose |
+|---|---|
+| `ADMIN_PASSWORD` | Password for `/admin` |
+| `REDIS_URL` or `KV_URL` | Redis connection string, added automatically when you connect Upstash |
+| `TTS_BASE_URL` | Base URL of an OpenAI-compatible speech API (`POST /v1/audio/speech`, plus `/v1/voices` for listing and uploading voices) |
+| `TTS_API_KEY` | Bearer key for that API |
+| `TTS_VOICE` | Optional default voice |
 
-Mở `https://<app>.vercel.app/admin`, đăng nhập. Lần đầu sẽ có sẵn 2 mốc "Morning break" 10:00 và "Afternoon break" 15:00.
+If the speech API is unavailable, the bell and music still play. Only the spoken parts are skipped.
 
-### 3. Build app máy phát
-
-```bash
-cd desktop
-npm run dist:mac      # release/Break Bell-1.0.0.dmg
-npm run dist:win      # release/Break Bell Setup 1.0.0.exe  (chạy trên Windows, hoặc Mac có wine)
-npm run dist:linux    # release/Break Bell-1.0.0.AppImage và break-bell_1.0.0_amd64.deb
-```
-
-**Bản Windows** do GitHub Actions build mỗi lần push `desktop/**` lên main (workflow "Windows app"), đánh số `1.0.<số lượt chạy>` và đăng lên GitHub Releases. Máy đã cài tự kiểm bản mới mỗi giờ, tải ngầm, rồi tự cài và mở lại khi không có giờ giải lao nào đang chạy hoặc sắp tới trong 10 phút. Bản macOS chưa ký số nên không tự cập nhật được.
-
-App chưa ký số:
-
-- macOS: lần đầu chuột phải vào app, chọn **Open**. Nếu vẫn bị chặn thì chạy `xattr -dr com.apple.quarantine "/Applications/Break Bell.app"`.
-- Windows: SmartScreen → **More info → Run anyway**.
-
-Chạy thử không cần đóng gói: `npm start`. Trên Ubuntu thì dùng `npx electron . --no-sandbox`.
-
-### 4. Ghép 3 máy phát
-
-Làm lần lượt cho từng máy:
-
-1. Admin → **Players** → gõ tên (ví dụ "Floor 3 speaker") → **Add player**. Màn hình hiện mã 6 ký tự, sống 30 phút.
-2. Trên máy phát, mở Break Bell → **Server address** = `https://<app>.vercel.app`, **Pairing code** = mã vừa có → **Connect**.
-3. Admin → Players phải thấy máy đó chấm xanh "Online" sau tối đa 30 giây.
-
-Tiếng chuông chung cho cả 3 máy đổi ở admin → **Sound → Bell** (file âm thanh ≤ 2 MB). Máy phát tự tải chuông mới ở lần đồng bộ kế tiếp (tối đa 30 giây), chưa tải xong thì dùng chuông có sẵn.
-
-Trong app, **Settings** có: chọn file chuông riêng cho riêng máy đó (đè lên chuông của admin), bật mở cùng máy tính, ngắt kết nối. Âm lượng, giờ, lời nhắn, giọng đọc và tiếng chuông chung chỉnh trong admin.
-
-### 5. Kịch bản chạy thử
-
-1. Trên điện thoại, mở trang order, dán 2–3 link YouTube (bài ngắn càng tốt), ghi tên và lời tặng. Dòng xác nhận phải báo bài phát ở lượt nào.
-2. Admin → **Breaks** → **Add a break**: giờ = 2 phút sau, độ dài 3 phút, tick mọi ngày, lời nhắn tiếng Việt. Bấm **Listen** để nghe thử giọng. Lưu.
-3. Trên máy phát, bấm **Sync now**. Dòng "Announcement" phải chuyển sang **Ready**.
-4. Tới giờ, cả 3 máy cùng: rung chuông khoảng 10 giây → đọc lời nhắn → phát bài đầu hàng chờ. Tiêu đề đổi thành "Break until HH:MM".
-5. Admin → **Today** thấy máy đang phát bài gì. Admin → **Queue → Played** thấy các bài đã phát, mỗi bài chỉ ghi một lần dù có 3 máy.
-6. Hết 3 phút: nhạc nhỏ dần rồi tắt, các máy quay về "Next break at …".
-7. Thêm ngày hôm nay vào **Days off**, đặt lại một mốc 2 phút sau: máy **không** được rung.
-8. Rút mạng một máy, chờ qua giờ mốc: máy vẫn rung theo lịch đã lưu. Admin thấy máy đó "Offline" sau khoảng 2 phút.
-9. Xoá mốc thử và ngày nghỉ thử.
-
-Nút **Test the bell** trên máy phát phát thử chuông, lời nhắn và 1 phút nhạc. Bài vẫn giữ trong hàng chờ.
-
----
-
-## Lời nhắn TTS
-
-API TTS (VieNeu) chạy trên X99 và đã public qua Tailscale Funnel:
-
-- `TTS_BASE_URL=https://x99.tailc66c29.ts.net/tts-api`
-- endpoint `POST /v1/audio/speech` kiểu OpenAI, header `Authorization: Bearer <key>`. Hỏi người dùng lấy key, không ghi vào repo.
-- Basic auth của Caddy chỉ áp cho trang web `/tts`, không áp cho `/tts-api`. API tự bắt key, gọi thiếu key thì trả 401.
-
-Kiểm tra trước khi deploy: `curl https://x99.tailc66c29.ts.net/tts-api/health` phải trả 200.
-
-Lời nhắn được tạo một lần và cache trên từng máy phát (theo nội dung), nên API TTS chỉ bị gọi khi admin đổi lời nhắn. Nếu X99 tắt hoặc Funnel tắt, chuông và nhạc vẫn chạy, chỉ thiếu lời nhắn (app hiện "Skipped the announcement").
-
-## Chạy server ở local
+## Development
 
 ```bash
 cd server
-ADMIN_PASSWORD=admin-local uv run uvicorn app:app --port 3319
-uv run --with httpx python ../design/data/seed.py http://127.0.0.1:3319   # dữ liệu mẫu
+uv sync
+ADMIN_PASSWORD=admin-local uv run uvicorn app:app --port 3319   # uses in-memory Redis when REDIS_URL is unset
+uv run pytest -q
+
+cd ../desktop
+npm ci
+npm start          # on Linux: npm run build && npx electron . --no-sandbox
+npm test
 ```
 
-Không có `REDIS_URL` thì server dùng Redis giả trong bộ nhớ, tắt server là mất dữ liệu.
+To build installers on your own machine, run `npm run dist:win`, `npm run dist:mac` or `npm run dist:linux`.
 
-## Gỡ lỗi
+## Releases
 
-| Hiện tượng | Nguyên nhân / cách xử lý |
+Each push to `main` that changes `desktop/` runs the **Windows app** workflow. It builds version `1.0.<run number>` and publishes it as a GitHub release with `latest.yml`. Installed Windows players update themselves from that release. macOS builds aren't signed, so they can't auto-update.
+
+## Troubleshooting
+
+| Symptom | Cause |
 |---|---|
-| App báo "the owner doesn't allow it outside YouTube" với mọi bài nhạc hãng | Server đang chạy ở `127.0.0.1`. YouTube chặn nhúng nhạc hãng khi trang nhúng là IP hoặc localhost. Trên tên miền Vercel thì phát được (đã kiểm: Despacito lỗi 150 trên 127.0.0.1 nhưng phát được dưới tên miền thật). |
-| Một bài cụ thể vẫn bị bỏ qua trên Vercel | Chủ video tắt nhúng. Bài vẫn nằm trong hàng chờ, admin xoá ở Queue. |
-| `REDIS_URL is missing` trên Vercel | Chưa connect Upstash vào project, hoặc chưa redeploy sau khi connect. |
-| App về lại màn "Connect this player" | Admin đã Remove máy, hoặc Redis bị xoá. Tạo mã mới và ghép lại. |
-| Ubuntu: lỗi `chrome-sandbox` khi `npm start` | Chạy `npx electron . --no-sandbox`. Bản `.deb` đã đóng gói thì không bị. |
-| Chuông không kêu khi máy ngủ | App ngăn hệ điều hành tạm dừng app, nhưng không ngăn được máy ngủ. Tắt chế độ ngủ trên máy phát. |
-| Ba máy lệch nhau vài giây | Thời gian tải YouTube mỗi máy khác nhau. Chuông và lời nhắn vẫn khớp vì đã bù lệch giờ. |
+| Every label-owned song fails with "the owner doesn't allow it outside YouTube" | The server runs on `localhost` or an IP address. YouTube blocks embedding on those. On a real domain, these songs play. |
+| One song is always skipped | The video owner turned off embedding, or the video is private or blocked in your region. Remove it in **Queue**. |
+| `REDIS_URL is missing` on Vercel | Connect Redis to the project and redeploy. |
+| The app returns to "Connect this player" | The player was removed in the admin page. Pair it again. |
+| The bell doesn't ring while the computer sleeps | The app keeps itself running, but it can't keep the computer awake. Turn off sleep on player computers. |

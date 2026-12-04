@@ -7,7 +7,7 @@
   --pen: #2347a8;
   --pen-soft: #e8edf9;
   --ok: #2e7d4f;
-  --warn: #a86400;
+  --warn: #9a5b00;
   --bad: #b3261e;
   --s1: 4px;
   --s2: 8px;
@@ -453,4 +453,18 @@ dialog::backdrop {
 
 .hand {
   font-size: 18px;
+}
+
+.update-block {
+  border-top: 1px solid var(--rule);
+  padding-top: var(--s4);
+  margin-bottom: var(--s2);
+}
+
+.dialog-form .button {
+  min-height: 44px;
+}
+
+#update-button {
+  min-width: 180px;
 }

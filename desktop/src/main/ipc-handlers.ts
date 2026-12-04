@@ -13,6 +13,7 @@ export interface PlayerController {
   syncNow(): Promise<StatusView>;
   checkUpdate(): Promise<UpdateState>;
   installUpdate(): void;
+  settingsOpen(open: boolean): void;
   rehearse(): Promise<void>;
   stop(): void;
   playerChanged(state: PlayerState): void;
@@ -42,6 +43,7 @@ export function registerIpcHandlers(controller: PlayerController): void {
     return result.canceled ? null : (result.filePaths[0] ?? null);
   });
 
+  ipcMain.on(Channel.SettingsOpen, (_event, open: unknown) => controller.settingsOpen(open === true));
   ipcMain.on(Channel.PlayerState, (_event, state: PlayerState) => controller.playerChanged(state));
   ipcMain.on(Channel.SongStarted, (_event, requestId: unknown) => {
     if (typeof requestId === 'string') controller.songStarted(requestId);

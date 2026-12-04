@@ -51,9 +51,10 @@ class BreakBellApp implements PlayerController {
     () => this.sync.now(),
   );
   private readonly updater = new AppUpdater({
-    busy: () => this.player.playing || breakInProgress(this.timetable(), this.sync.now()) !== null || this.nextBreakSoon(),
+    busy: () => this.editingSettings || this.player.playing || breakInProgress(this.timetable(), this.sync.now()) !== null || this.nextBreakSoon(),
     changed: (state) => this.window.update(state),
   });
+  private editingSettings = false;
   private tray: Tray | null = null;
   private bellWarned = '';
   private heartbeat: NodeJS.Timeout | null = null;
@@ -124,6 +125,10 @@ class BreakBellApp implements PlayerController {
 
   checkUpdate(): Promise<UpdateState> {
     return this.updater.check();
+  }
+
+  settingsOpen(open: boolean): void {
+    this.editingSettings = open;
   }
 
   installUpdate(): void {

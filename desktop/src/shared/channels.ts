@@ -17,4 +17,5 @@ export const enum Channel {
   CheckUpdate = 'update:check',
   InstallUpdate = 'update:install',
   UpdateChanged = 'update:changed',
+  SettingsOpen = 'settings:open',
 }
