@@ -1,6 +1,21 @@
 import { agoText, api, busy, byId, clock, dayLabel, h, longDate, songRow, untilText, slotLabel } from '/common.js';
 
-const VIEWS = ['today', 'queue', 'breaks', 'players'];
+const VIEWS = ['today', 'queue', 'breaks', 'players', 'sound'];
+const ICONS = {
+  play: '<path d="M7 4.5v15l13-7.5z" fill="currentColor"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>',
+  plus: '<path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+};
+
+function icon(name) {
+  const span = document.createElement('span');
+  span.className = 'icon';
+  span.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">${ICONS[name]}</svg>`;
+  return span;
+}
+
+const SAMPLE_LINE = 'Đã đến giờ giải lao. Mọi người đứng dậy vận động mười phút nhé.';
 const DAYS = [
   [1, 'Mon'],
   [2, 'Tue'],
@@ -58,12 +73,14 @@ function hhmm(minute) {
 
 function playerHealth(player) {
   if (!player.paired) return { tone: 'warn', text: 'Waiting to pair' };
-  if (!player.online) return { tone: 'bad', text: player.last_seen ? `Offline · last seen ${agoText(player.last_seen)}` : 'Never connected' };
-  return { tone: 'ok', text: player.now_playing ? `Playing ${player.now_playing}` : 'Online' };
+  if (!player.online) return { tone: 'warn', text: player.last_seen ? `Offline · last seen ${agoText(player.last_seen)}` : 'Never connected' };
+  if (player.now_playing) return { tone: 'ok', text: `Playing ${player.now_playing}` };
+  return { tone: 'ok', text: player.last_seen ? `Online · seen ${agoText(player.last_seen)}` : 'Online' };
 }
 
 function clockNote(player) {
-  if (player.clock_offset_ms === null || !player.online) return null;
+  if (!player.online) return null;
+  if (player.clock_offset_ms === null || player.clock_offset_ms === undefined) return 'clock not checked yet';
   const seconds = player.clock_offset_ms / 1000;
   if (Math.abs(seconds) < 1) return 'clock in sync';
   const text = `clock off by ${Math.abs(seconds).toFixed(1)} s, corrected`;
@@ -73,14 +90,14 @@ function clockNote(player) {
 function playerRow(player, { compact }) {
   const health = playerHealth(player);
   const meta = compact
-    ? [h('span', { className: health.tone === 'bad' ? 'bad' : '' }, health.text)]
-    : [h('span', { className: health.tone === 'bad' ? 'bad' : '' }, health.text), clockNote(player), player.app_version ? `v${player.app_version}` : null].filter(Boolean);
+    ? [h('span', { className: health.tone === 'ok' ? '' : health.tone }, health.text)]
+    : [h('span', { className: health.tone === 'ok' ? '' : health.tone }, health.text), clockNote(player), player.app_version ? `v${player.app_version}` : null].filter(Boolean);
   const actions = compact
     ? null
     : h(
         'div',
         { className: 'actions' },
-        h('button', { className: 'button subtle', onclick: (event) => removePlayer(player, event.currentTarget) }, 'Remove'),
+        h('button', { className: 'button subtle', onclick: (event) => removePlayer(player, event.currentTarget) }, player.paired ? 'Remove' : 'Cancel'),
       );
   return h(
     'li',
@@ -130,7 +147,7 @@ function renderToday() {
   const conclusion = byId('today-conclusion');
   conclusion.className = 'conclusion';
   if (offline.length) {
-    conclusion.classList.add('bad');
+    conclusion.classList.add('warn');
     conclusion.textContent = `${offline.length} player${offline.length > 1 ? 's' : ''} offline`;
   } else if (board.on_now) {
     conclusion.replaceChildren('Break is on until ', h('span', { className: 'big' }, hhmm(minuteOf(board.on_now.schedule.time) + board.on_now.schedule.duration_minutes)));
@@ -264,7 +281,7 @@ function renderBreaks() {
           h(
             'li',
             {},
-            h('span', {}, new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d.day}T00:00:00Z`))),
+            h('span', {}, new Intl.DateTimeFormat(undefined, { weekday: 'short', month: '2-digit', day: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d.day}T00:00:00Z`))),
             h('span', {}, d.label),
             h('button', { className: 'icon-button', title: 'Remove day off', onclick: (event) => removeHoliday(d, event.currentTarget) }, '×'),
           ),
@@ -283,7 +300,7 @@ function renderBreakForm(schedule) {
     h(
       'div',
       { className: 'row' },
-      h('label', { className: 'field' }, h('span', {}, 'Starts at'), h('input', { className: 'input time-input', type: 'time', name: 'time', value: value.time, required: true, 'data-testid': 'break-time' })),
+      h('label', { className: 'field' }, h('span', {}, 'Starts at'), h('input', { className: 'input time-input', type: 'text', inputMode: 'numeric', pattern: '([01][0-9]|2[0-3]):[0-5][0-9]', title: '24-hour time, e.g. 15:00', maxLength: 5, placeholder: '15:00', autocomplete: 'off', name: 'time', value: value.time, required: true, 'data-testid': 'break-time' })),
       h('label', { className: 'field' }, h('span', {}, 'Length (min)'), h('input', { className: 'input', type: 'number', name: 'duration_minutes', min: 1, max: 240, value: value.duration_minutes, 'data-testid': 'break-length' })),
       h('label', { className: 'field grow' }, h('span', {}, 'Name'), h('input', { className: 'input', name: 'label', maxLength: 60, value: value.label, 'data-testid': 'break-name' })),
     ),
@@ -300,7 +317,7 @@ function renderBreakForm(schedule) {
     h(
       'label',
       { className: 'field' },
-      h('span', {}, 'Announcement read after the bell (Vietnamese voice)'),
+      h('span', {}, `Announcement read after the bell, in ${voiceName(board.settings.voice)}`),
       h('textarea', { className: 'textarea', name: 'message', rows: 3, maxLength: 1000, value: value.message, placeholder: 'Giải lao 10 phút, mọi người đứng dậy vận động nhé.', 'data-testid': 'break-message' }),
     ),
     h(
@@ -347,7 +364,32 @@ function renderBreakForm(schedule) {
   };
 }
 
+function markPlaying(button, audio) {
+  const iconHost = button.querySelector('.icon');
+  const original = iconHost ? iconHost.innerHTML : button.textContent;
+  button.setAttribute('aria-pressed', 'true');
+  button.classList.add('playing');
+  if (iconHost) iconHost.replaceWith(icon('stop'));
+  else button.textContent = 'Stop';
+  const restore = () => {
+    button.removeAttribute('aria-pressed');
+    button.classList.remove('playing');
+    const current = button.querySelector('.icon');
+    if (current) current.innerHTML = original;
+    else button.textContent = original;
+    button.onclick = handler;
+  };
+  const handler = button.onclick;
+  button.onclick = () => {
+    audio.pause();
+    restore();
+  };
+  audio.addEventListener('ended', restore, { once: true });
+  audio.addEventListener('emptied', restore, { once: true });
+}
+
 async function listen(button, text, line, audio, voiceId) {
+  if (!audio.paused) audio.pause();
   if (!text.trim()) {
     line.className = 'note bad';
     line.textContent = 'Write an announcement first.';
@@ -356,12 +398,13 @@ async function listen(button, text, line, audio, voiceId) {
   button.disabled = true;
   button.classList.add('busy');
   line.className = 'note';
-  line.textContent = 'Preparing voice… this can take up to a minute';
+  line.textContent = 'Preparing a sample… this can take up to a minute';
   try {
     const response = await fetch(`/api/admin/speech?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceId ?? '')}`);
     if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail ?? 'The voice server failed');
     audio.src = URL.createObjectURL(await response.blob());
     await audio.play();
+    markPlaying(button, audio);
     line.className = 'note ok';
     line.textContent = 'Playing. This is how it sounds at the break.';
   } catch (error) {
@@ -374,16 +417,36 @@ async function listen(button, text, line, audio, voiceId) {
 }
 
 function renderPlayers() {
-  byId('players').replaceChildren(
-    ...(board.devices.length ? board.devices.map((d) => playerRow(d, { compact: false })) : [h('li', { className: 'empty' }, 'No players yet. Add one, then type its code in the player app.')]),
-  );
-  const form = byId('settings-form');
-  if (!form.dataset.dirty) {
-    form.volume.value = board.settings.volume;
-  }
+  const paired = board.devices.filter((d) => d.paired);
+  const online = paired.filter((d) => d.online).length;
+  const waiting = board.devices.length - paired.length;
+  const offline = paired.length - online;
+  const sub = byId('players-sub');
+  sub.className = offline ? 'note warn' : 'muted';
+  sub.textContent = offline
+    ? `${offline} offline. ${offline > 1 ? 'They' : 'It'} still ring${offline > 1 ? '' : 's'} on the saved schedule but won't get new songs until the app is back online.`
+    : board.devices.length
+    ? [online ? `${online} online` : null, paired.length - online ? `${paired.length - online} offline` : null, waiting ? `${waiting} waiting to pair` : null].filter(Boolean).join(' · ')
+    : 'Add a player, then type its code in the Break Bell app on that computer.';
+  byId('players').replaceChildren(...board.devices.map((d) => playerRow(d, { compact: false })));
+  renderSound();
+}
+
+function voiceName(id) {
+  if (!id) return 'the server default voice';
+  return (Array.isArray(voices) && voices.find((v) => v.id === id)?.name) || id;
+}
+
+function renderSound() {
+  const volume = byId('volume');
+  if (document.activeElement !== volume) volume.value = board.settings.volume;
+  byId('volume-out').textContent = `${Math.round(Number(volume.value) * 100)}%`;
+  byId('sound-conclusion').replaceChildren('Announcements read in ', h('span', { className: 'pen' }, voiceName(board.settings.voice)));
+  const withMessage = board.schedules.filter((s) => s.message).length;
+  byId('sound-sub').textContent = withMessage
+    ? `${withMessage} of ${board.schedules.length} breaks have an announcement · same volume on every player`
+    : 'No break has an announcement yet. Add one in Breaks.';
   renderVoices();
-  byId('volume-out').textContent = `${Math.round(Number(form.volume.value) * 100)}%`;
-  byId('timezone').textContent = board.settings.timezone === 'Asia/Ho_Chi_Minh' ? 'Times are Vietnam time (GMT+7).' : `Times are ${board.settings.timezone.split('/').pop().replaceAll('_', ' ')} time.`;
 }
 
 function renderNav() {
@@ -392,7 +455,7 @@ function renderNav() {
   const players = byId('nav-players');
   players.textContent = offline ? `● ${offline}` : board.devices.length || '';
   players.title = offline ? `${offline} offline` : '';
-  players.className = offline ? 'count bad' : 'count';
+  players.className = offline ? 'count warn' : 'count';
 }
 
 function render() {
@@ -474,42 +537,122 @@ async function loadVoices() {
   } catch (error) {
     voices = { error: error.message };
   }
-  renderVoices();
+  if (board) renderSound();
+}
+
+function sampleLine() {
+  return board.schedules.find((s) => s.message)?.message || SAMPLE_LINE;
+}
+
+function voiceRow(voice) {
+  const chosen = (board.settings.voice || '') === voice.id;
+  return h(
+    'li',
+    { className: chosen ? 'voice chosen' : 'voice', 'data-testid': `voice-${voice.id || 'default'}` },
+    h(
+      'button',
+      { type: 'button', className: 'voice-pick', 'aria-pressed': String(chosen), onclick: (event) => chooseVoice(voice, event.currentTarget) },
+      h('span', { className: 'radio' }),
+      h('span', { className: 'voice-name' }, voice.name),
+      voice.custom ? h('span', { className: 'tag' }, 'Uploaded') : null,
+    ),
+    h('button', { type: 'button', className: 'icon-button', title: `Play ${voice.name}`, 'aria-label': `Play ${voice.name}`, onclick: (event) => listen(event.currentTarget, sampleLine(), byId('voice-state'), byId('voice-audio'), voice.id) }, icon('play')),
+    voice.custom ? h('button', { type: 'button', className: 'icon-button', title: `Delete ${voice.name}`, 'aria-label': `Delete ${voice.name}`, onclick: (event) => removeVoice(voice, event.currentTarget) }, icon('close')) : h('span'),
+  );
+}
+
+function addVoiceRow() {
+  const open = byId('voices').dataset.adding === '1';
+  if (!open) {
+    return h(
+      'li',
+      { className: 'voice add' },
+      h('button', { type: 'button', className: 'voice-pick', 'data-testid': 'voice-add-open', onclick: () => { byId('voices').dataset.adding = '1'; renderVoices(); byId('voice-name')?.focus(); } }, h('span', { className: 'plus' }, icon('plus')), h('span', {}, 'Add a voice from a recording')),
+    );
+  }
+  const fileLabel = h('span', { className: 'file-name' }, 'No recording chosen');
+  const file = h('input', { type: 'file', name: 'file', accept: 'audio/*', className: 'visually-hidden', id: 'voice-file', 'data-testid': 'voice-file', onchange: () => {
+      fileLabel.textContent = file.files[0]?.name ?? 'No recording chosen';
+      byId('voice-file-error').textContent = '';
+    } });
+  const form = h(
+    'form',
+    { className: 'voice-form', noValidate: true, 'data-testid': 'voice-upload', onsubmit: (event) => uploadVoice(event) },
+    h('h3', { className: 'voice-form-title' }, 'New voice'),
+    h('label', { className: 'field' }, h('span', {}, 'Voice name'), h('input', { className: 'input', name: 'name', id: 'voice-name', maxLength: 60, required: true, placeholder: 'e.g. Chị Lan', 'data-testid': 'voice-name' })),
+    h(
+      'div',
+      { className: 'field' },
+      h('span', {}, 'Recording'),
+      h('div', { className: 'file-pick' }, file, h('label', { className: 'button quiet', htmlFor: 'voice-file' }, 'Choose file'), fileLabel),
+      h('p', { className: 'muted small' }, '5–15 seconds of one person speaking clearly, no music. wav, mp3 or m4a.'),
+      h('p', { className: 'note bad', id: 'voice-file-error', role: 'alert' }),
+    ),
+    h(
+      'div',
+      { className: 'inline' },
+      h('button', { className: 'button', 'data-testid': 'voice-add' }, 'Add voice'),
+      h('button', { type: 'button', className: 'button subtle', onclick: () => { delete byId('voices').dataset.adding; renderVoices(); } }, 'Cancel'),
+    ),
+  );
+  return h('li', { className: 'voice adding' }, form);
 }
 
 function renderVoices() {
-  const select = byId('voice-select');
-  const list = byId('custom-voices');
+  const list = byId('voices');
   const state = byId('voice-state');
   if (!voices) {
-    state.textContent = 'Loading voices…';
+    list.replaceChildren(h('li', { className: 'empty' }, 'Loading voices…'));
     return;
   }
   if (voices.error) {
-    select.replaceChildren(h('option', { value: board.settings.voice }, board.settings.voice || 'Default voice'));
-    state.className = 'note bad';
-    state.textContent = `Couldn't load voices: ${voices.error}`;
+    list.replaceChildren(h('li', { className: 'empty bad' }, `Can't reach the voice server: ${voices.error}`));
     return;
   }
-  state.textContent = '';
-  const chosen = board.settings.voice;
-  select.replaceChildren(
-    h('option', { value: '' }, 'Default voice'),
-    ...voices.map((v) => h('option', { value: v.id, selected: v.id === chosen }, v.custom ? `${v.name} (uploaded)` : v.name)),
-  );
-  select.value = voices.some((v) => v.id === chosen) ? chosen : '';
-  const custom = voices.filter((v) => v.custom);
-  list.replaceChildren(
-    ...custom.map((v) =>
-      h(
-        'li',
-        { className: 'voice-row' },
-        h('span', {}, v.name),
-        h('button', { type: 'button', className: 'button subtle', onclick: (event) => removeVoice(v, event.currentTarget) }, 'Delete'),
-      ),
-    ),
-  );
-  list.hidden = custom.length === 0;
+  if (state.dataset.sticky !== '1') state.textContent = '';
+  const ids = new Set(voices.map((v) => v.id));
+  const rows = [{ id: '', name: 'Server default voice', custom: false }, ...voices.filter((v) => v.id)];
+  if (board.settings.voice && !ids.has(board.settings.voice)) rows.push({ id: board.settings.voice, name: board.settings.voice, custom: false });
+  const keep = list.dataset.adding === '1' ? list.querySelector('.voice.adding') : null;
+  list.replaceChildren(...rows.map(voiceRow), keep ?? addVoiceRow());
+}
+
+async function saveSettings(patch, button, message) {
+  await mutate(() => api('/api/admin/settings', { method: 'PUT', body: { volume: board.settings.volume, voice: board.settings.voice, ...patch } }), message, button);
+}
+
+function chooseVoice(voice, button) {
+  if ((board.settings.voice || '') === voice.id) return;
+  void saveSettings({ voice: voice.id }, button, `Announcements now use ${voice.name}`);
+}
+
+function uploadVoice(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (!form.file.files.length) {
+    byId('voice-file-error').textContent = 'Choose a recording first.';
+    return;
+  }
+  const body = new FormData(form);
+  const state = byId('voice-state');
+  state.className = 'note';
+  state.textContent = 'Learning the voice… this takes up to a minute';
+  void busy(submitter(event), async () => {
+    try {
+      const voice = await api('/api/admin/voices', { method: 'POST', body });
+      delete byId('voices').dataset.adding;
+      await api('/api/admin/settings', { method: 'PUT', body: { volume: board.settings.volume, voice: voice.id } });
+      state.className = 'note ok';
+      state.textContent = `Added ${voice.name}. Announcements now use this voice.`;
+      state.dataset.sticky = '1';
+      setTimeout(() => delete state.dataset.sticky, 8000);
+      await loadVoices();
+      await refresh();
+    } catch (error) {
+      state.className = 'note bad';
+      state.textContent = error.message;
+    }
+  });
 }
 
 async function removeVoice(voice, button) {
@@ -533,46 +676,9 @@ function wireForms() {
     const form = event.currentTarget;
     void mutate(() => api('/api/admin/devices', { method: 'POST', body: { name: form.name.value } }), null, submitter(event)).then(() => form.reset());
   });
-  const settings = byId('settings-form');
-  settings.addEventListener('input', () => {
-    settings.dataset.dirty = '1';
-    byId('volume-out').textContent = `${Math.round(Number(settings.volume.value) * 100)}%`;
-  });
-  settings.addEventListener('submit', (event) => {
-    event.preventDefault();
-    delete settings.dataset.dirty;
-    void mutate(
-      () => api('/api/admin/settings', { method: 'PUT', body: { volume: Number(settings.volume.value), voice: settings.voice.value } }),
-      'Playback settings saved',
-      submitter(event),
-    );
-  });
-  byId('voice-listen').addEventListener('click', (event) => {
-    const sample = board.schedules.find((s) => s.message)?.message || 'Đã đến giờ giải lao. Mọi người đứng dậy vận động mười phút nhé.';
-    void listen(event.currentTarget, sample, byId('voice-state'), byId('voice-audio'), settings.voice.value);
-  });
-  byId('voice-upload').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const body = new FormData(form);
-    const state = byId('voice-state');
-    state.className = 'note';
-    state.textContent = 'Uploading and learning the voice… this can take a minute';
-    void busy(submitter(event), async () => {
-      try {
-        const voice = await api('/api/admin/voices', { method: 'POST', body });
-        form.reset();
-        state.className = 'note ok';
-        state.textContent = `Added “${voice.name}”. Pick it above and press Save.`;
-        await loadVoices();
-        settings.voice.value = voice.id;
-        settings.dataset.dirty = '1';
-      } catch (error) {
-        state.className = 'note bad';
-        state.textContent = error.message;
-      }
-    });
-  });
+  const volume = byId('volume');
+  volume.addEventListener('input', () => (byId('volume-out').textContent = `${Math.round(Number(volume.value) * 100)}%`));
+  volume.addEventListener('change', () => void saveSettings({ volume: Number(volume.value) }, null, `Volume set to ${Math.round(Number(volume.value) * 100)}%`));
   byId('sign-out').addEventListener('click', async () => {
     await api('/api/session', { method: 'DELETE' });
     location.reload();

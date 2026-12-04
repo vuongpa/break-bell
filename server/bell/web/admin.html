@@ -31,6 +31,7 @@
         <a href="#queue" data-view="queue">Queue <span class="count" id="nav-queue"></span></a>
         <a href="#breaks" data-view="breaks">Breaks</a>
         <a href="#players" data-view="players">Players <span class="count" id="nav-players"></span></a>
+        <a href="#sound" data-view="sound">Sound</a>
         <div class="sidebar-foot">
           <a href="/" target="_blank" rel="noreferrer">Request page ↗</a>
           <button class="link" id="sign-out">Sign out</button>
@@ -80,6 +81,7 @@
         <div class="split-list">
           <header class="view-head">
             <h1>Breaks</h1>
+            <p class="muted">Vietnam time (GMT+7)</p>
           </header>
           <ol class="break-list" id="break-list"></ol>
           <button class="button quiet" id="add-break" data-testid="add-break">Add a break</button>
@@ -87,7 +89,7 @@
             <h2>Days off</h2>
             <ol class="holidays" id="holidays"></ol>
             <form class="holiday-form" id="holiday-form">
-              <input class="input" name="day" type="date" required aria-label="Date" data-testid="holiday-date" />
+              <input class="input" name="day" type="date" required aria-label="Date" lang="en-GB" data-testid="holiday-date" />
               <input class="input" name="label" maxlength="60" placeholder="Reason, e.g. Tết" aria-label="Reason" />
               <button class="button quiet" data-testid="holiday-add">Add</button>
             </form>
@@ -99,46 +101,30 @@
       <section class="view" id="view-players" data-testid="view-players" hidden>
         <header class="view-head">
           <h1>Players</h1>
+          <p class="muted" id="players-sub"></p>
         </header>
-        <ol class="players" id="players"></ol>
-        <form class="add-player" id="add-player">
-          <input class="input" name="name" maxlength="60" required placeholder="Player name" aria-label="Player name" data-testid="player-name" />
+        <ol class="rows players" id="players"></ol>
+        <form class="inline-add" id="add-player">
+          <input class="input" name="name" maxlength="60" required placeholder="New player name" aria-label="Player name" data-testid="player-name" />
           <button class="button" data-testid="player-add">Add player</button>
         </form>
+      </section>
+
+      <section class="view" id="view-sound" data-testid="view-sound" hidden>
+        <header class="view-head">
+          <h1 class="conclusion" id="sound-conclusion"></h1>
+          <p class="muted" id="sound-sub"></p>
+        </header>
+        <div class="volume-row">
+          <label for="volume">Volume</label>
+          <input id="volume" name="volume" type="range" min="0" max="1" step="0.05" data-testid="settings-volume" />
+          <output id="volume-out"></output>
+        </div>
         <section class="block">
-          <h2>Playback</h2>
-          <form class="settings" id="settings-form">
-            <label class="field">
-              <span>Volume on every player <output id="volume-out"></output></span>
-              <input name="volume" type="range" min="0" max="1" step="0.05" data-testid="settings-volume" />
-            </label>
-            <label class="field">
-              <span>Announcement voice</span>
-              <div class="inline">
-                <select class="input" name="voice" id="voice-select" data-testid="settings-voice"></select>
-                <button type="button" class="button quiet" id="voice-listen" data-testid="voice-listen">Listen</button>
-              </div>
-            </label>
-            <audio id="voice-audio" hidden></audio>
-            <p class="muted small" id="timezone"></p>
-            <div><button class="button" data-testid="settings-save">Save</button></div>
-          </form>
+          <h2>Voice</h2>
+          <ol class="rows voices" id="voices" data-testid="voices"></ol>
           <p class="note" id="voice-state" role="status"></p>
-        </section>
-        <section class="block">
-          <h2>Add a voice</h2>
-          <form class="voice-upload" id="voice-upload" data-testid="voice-upload">
-            <label class="field">
-              <span>Voice name</span>
-              <input class="input" name="name" maxlength="60" required placeholder="e.g. Chị Lan" data-testid="voice-name" />
-            </label>
-            <label class="field">
-              <span>Recording, 5–15 s of clear speech (wav, mp3, m4a)</span>
-              <input class="input" name="file" type="file" accept="audio/*" required data-testid="voice-file" />
-            </label>
-            <div><button class="button quiet" data-testid="voice-add">Upload voice</button></div>
-          </form>
-          <ol class="custom-voices" id="custom-voices" hidden></ol>
+          <audio id="voice-audio" hidden></audio>
         </section>
       </section>
     </div>

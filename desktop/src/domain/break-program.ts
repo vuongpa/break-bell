@@ -5,6 +5,11 @@ export interface SpeechSource {
   audioFor(text: string): Promise<string>;
 }
 
+export function dedicationLine(song: SongRequest): string {
+  const note = song.dedication.trim();
+  return note ? `Lời nhắn của ${song.requester.trim() || 'một người bạn'}: ${note}` : '';
+}
+
 export interface ComposedBreak {
   program: BreakProgram;
   warnings: string[];
@@ -45,6 +50,14 @@ export class BreakProgramComposer {
 
     if (request.serverUrl) {
       for (const song of request.queue) {
+        const line = dedicationLine(song);
+        if (line) {
+          try {
+            tracks.push({ kind: 'note', title: `Note from ${song.requester}`, url: pathToFileURL(await this.speech.audioFor(line)).href });
+          } catch (error) {
+            warnings.push(`Skipped the note from ${song.requester}: ${(error as Error).message}`);
+          }
+        }
         tracks.push({
           kind: 'song',
           title: song.title,

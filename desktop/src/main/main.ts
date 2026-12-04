@@ -2,7 +2,7 @@ import { app, Menu, nativeImage, Notification, powerSaveBlocker, Tray } from 'el
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { BellScheduler, breakInProgress, nextBreak, type Timetable } from '../domain/bell-timing';
-import { BreakProgramComposer } from '../domain/break-program';
+import { BreakProgramComposer, dedicationLine } from '../domain/break-program';
 import { normalizeServerUrl } from '../domain/parsing';
 import type { LocalPreferences, PlayerState, StatusView } from '../shared/contract';
 import { BellServerGateway } from './bell-server-gateway';
@@ -173,6 +173,9 @@ class BreakBellApp implements PlayerController {
   }
 
   private prepareAnnouncements(): void {
+    for (const line of this.waitingSongs().map(dedicationLine).filter(Boolean)) {
+      this.speech.audioFor(line).catch(() => undefined);
+    }
     for (const schedule of this.sync.program.schedules) {
       if (schedule.enabled && schedule.message) {
         this.speech

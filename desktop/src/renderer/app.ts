@@ -8,7 +8,7 @@ declare global {
   }
 }
 
-const KIND_LABEL: Record<TrackKind, string> = { bell: 'Ringing the bell', message: 'Reading the announcement', song: 'Playing' };
+const KIND_LABEL: Record<TrackKind, string> = { bell: 'Ringing the bell', message: 'Reading the announcement', note: 'Reading a note', song: 'Playing' };
 const MAX_TOASTS = 1;
 const REMOTE_PREFIX = /^Error invoking remote method '[^']+': (Error: )?/;
 
@@ -115,7 +115,7 @@ function idleText(status: StatusView | null): string {
 function showPlayer(state: PlayerState, status: StatusView | null): void {
   byId('now').classList.toggle('playing', state.playing);
   byId('now-kind').textContent = state.kind ? `${KIND_LABEL[state.kind]} · ${state.label}` : idleText(status);
-  byId('now-title').textContent = state.kind === 'song' ? state.title : '';
+  byId('now-title').textContent = state.kind === 'song' || state.kind === 'note' ? state.title : '';
   byId('stop').hidden = !state.playing;
   byId('rehearse').hidden = state.playing;
   byId('rehearse-hint').hidden = state.playing;

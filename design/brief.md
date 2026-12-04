@@ -34,7 +34,9 @@ Loa giải lao chung của văn phòng: hai lần một ngày nó gọi mọi ng
   - **Today** (mặc định): câu kết luận ("All 3 players online · next break 15:00"), 2 mốc hôm nay trên trục thời gian, 3 máy, 5 bài đầu hàng chờ.
   - **Queue**: toàn bộ hàng chờ (gỡ, lên/xuống, duyệt) + lịch sử.
   - **Breaks**: danh sách mốc bên trái, sửa bên phải (giờ, độ dài, ngày, lời nhắn + nghe thử); ngày nghỉ.
-  - **Players**: 3 máy (trạng thái, lệch giờ, phiên bản), thêm máy → mã ghép; âm lượng chung, bật duyệt.
+  - **Players**: chỉ máy phát: 3 máy (trạng thái, lệch giờ, phiên bản), thêm máy → mã ghép. Gỡ máy nằm ngay trong hàng.
+  - **Sound** (thêm 04/12): câu hỏi "lời nhắn đang đọc bằng giọng nào, nghe thử ra sao, thêm giọng của một người". Câu trả lời chính: tên giọng đang dùng. Âm lượng chung (lưu ngay khi kéo), danh sách giọng dạng hàng chọn một (chọn là lưu, có nút ▶ nghe thử từng giọng), giọng tự thêm có nhãn và nút xoá trong hàng, hàng cuối "Add a voice from a recording" mở khung nhỏ ngay tại chỗ (tên + nút chọn file đã đổi kiểu + tải lên). Không có nút Save chung.
+  - Bỏ duyệt bài (04/12): ai cũng gửi được, bài vào hàng chờ ngay.
 - **Player app**: một màn: chuông tới, đang phát + Stop, hàng chờ, kết nối. Chưa ghép → màn ghép.
 - Đối tượng trung tâm: **lượt giải lao tới**.
 

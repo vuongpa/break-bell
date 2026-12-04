@@ -34,7 +34,7 @@ export interface Settings {
   launchAtLogin: boolean;
 }
 
-export type TrackKind = 'bell' | 'message' | 'song';
+export type TrackKind = 'bell' | 'message' | 'note' | 'song';
 
 export interface Track {
   kind: TrackKind;
