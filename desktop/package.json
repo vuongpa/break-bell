@@ -22,16 +22,9 @@
     ],
     "mac": {
       "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "arm64"
-          ]
-        }
+        "dmg"
       ],
-      "category": "public.app-category.productivity",
-      "identity": "-",
-      "artifactName": "Break-Bell-${version}-mac-${arch}.${ext}"
+      "category": "public.app-category.productivity"
     },
     "win": {
       "target": [

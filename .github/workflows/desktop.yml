@@ -24,10 +24,6 @@ jobs:
               desktop/release/Break-Bell-Setup-*.exe
               desktop/release/Break-Bell-Setup-*.exe.blockmap
               desktop/release/latest.yml
-          - os: macos-latest
-            name: mac-arm64
-            command: npx electron-builder --mac --arm64 --publish never
-            files: desktop/release/Break-Bell-*-mac-arm64.dmg
     runs-on: ${{ matrix.os }}
     defaults:
       run:
