@@ -1,0 +1,250 @@
+from __future__ import annotations
+
+import re
+import uuid
+from dataclasses import asdict, dataclass
+from datetime import date, datetime, timedelta
+from typing import Literal
+from urllib.parse import parse_qs, urlparse
+from zoneinfo import ZoneInfo
+
+TIME_PATTERN = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+VIDEO_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{11}$")
+
+MAX_REQUESTER = 40
+MAX_DEDICATION = 120
+MAX_MESSAGE = 1000
+MAX_QUEUE = 200
+
+RequestStatus = Literal["pending", "queued"]
+
+
+class ValidationError(ValueError):
+    pass
+
+
+def new_id() -> str:
+    return uuid.uuid4().hex[:12]
+
+
+def clean(value: object, limit: int) -> str:
+    return " ".join(str(value).split())[:limit] if isinstance(value, str) else ""
+
+
+@dataclass
+class Schedule:
+    id: str
+    label: str
+    time: str
+    weekdays: list[int]
+    enabled: bool
+    message: str
+    music_minutes: int
+
+    @classmethod
+    def parse(cls, raw: dict, schedule_id: str | None = None) -> Schedule:
+        time = raw.get("time")
+        if not isinstance(time, str) or not TIME_PATTERN.match(time):
+            raise ValidationError("Giờ chuông phải có dạng HH:MM")
+        weekdays = sorted({int(d) for d in raw.get("weekdays") or [] if str(d).isdigit() and 0 <= int(d) <= 6})
+        try:
+            minutes = min(240, max(0, round(float(raw.get("music_minutes", 15)))))
+        except (TypeError, ValueError):
+            minutes = 15
+        message = raw.get("message") if isinstance(raw.get("message"), str) else ""
+        return cls(
+            id=schedule_id or new_id(),
+            label=clean(raw.get("label"), 60) or "Ra chơi",
+            time=time,
+            weekdays=weekdays,
+            enabled=raw.get("enabled", True) is not False,
+            message=message.strip()[:MAX_MESSAGE],
+            music_minutes=minutes,
+        )
+
+    @property
+    def minute_of_day(self) -> int:
+        hours, minutes = self.time.split(":")
+        return int(hours) * 60 + int(minutes)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
+class Holiday:
+    day: str
+    label: str
+
+    @classmethod
+    def parse(cls, raw: dict) -> Holiday:
+        try:
+            day = date.fromisoformat(str(raw.get("day")))
+        except ValueError as error:
+            raise ValidationError("Ngày nghỉ phải có dạng YYYY-MM-DD") from error
+        return cls(day=day.isoformat(), label=clean(raw.get("label"), 60) or "Nghỉ")
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
+class SongRequest:
+    id: str
+    video_id: str
+    title: str
+    channel: str
+    requester: str
+    dedication: str
+    created_at: str
+    status: RequestStatus = "queued"
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
+class PlayedSong:
+    request: SongRequest
+    break_id: str
+    device_id: str
+    played_at: str
+
+    def to_dict(self) -> dict:
+        return {**self.request.to_dict(), "break_id": self.break_id, "device_id": self.device_id, "played_at": self.played_at}
+
+
+@dataclass
+class Device:
+    id: str
+    name: str
+    token_hash: str = ""
+    paired_at: str | None = None
+    last_seen: str | None = None
+    clock_offset_ms: int | None = None
+    app_version: str = ""
+    now_playing: str = ""
+    pairing_code: str = ""
+    pairing_expires: str | None = None
+
+    def public_dict(self, now: datetime, offline_after: timedelta) -> dict:
+        seen = datetime.fromisoformat(self.last_seen) if self.last_seen else None
+        online = bool(seen and now - seen <= offline_after)
+        return {
+            "id": self.id,
+            "name": self.name,
+            "paired": bool(self.token_hash),
+            "online": online,
+            "last_seen": self.last_seen,
+            "clock_offset_ms": self.clock_offset_ms,
+            "app_version": self.app_version,
+            "now_playing": self.now_playing if online else "",
+            "pairing_code": self.pairing_code if not self.token_hash else "",
+            "pairing_expires": self.pairing_expires if not self.token_hash else None,
+        }
+
+
+@dataclass
+class Settings:
+    volume: float = 0.9
+    require_approval: bool = False
+    timezone: str = "Asia/Ho_Chi_Minh"
+
+    @classmethod
+    def parse(cls, raw: dict, current: Settings) -> Settings:
+        volume = raw.get("volume", current.volume)
+        timezone = raw.get("timezone", current.timezone)
+        try:
+            ZoneInfo(str(timezone))
+        except Exception as error:
+            raise ValidationError("Múi giờ không hợp lệ") from error
+        return cls(
+            volume=min(1.0, max(0.0, float(volume))),
+            require_approval=bool(raw.get("require_approval", current.require_approval)),
+            timezone=str(timezone),
+        )
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
+class NextBreak:
+    schedule: Schedule
+    starts_at: datetime
+
+    def to_dict(self) -> dict:
+        return {"schedule": self.schedule.to_dict(), "starts_at": self.starts_at.isoformat()}
+
+
+def parse_video_id(link: str) -> str:
+    raw = link.strip()
+    if VIDEO_ID_PATTERN.match(raw):
+        return raw
+    url = urlparse(raw if raw.startswith("http") else f"https://{raw}")
+    host = re.sub(r"^(www\.|m\.|music\.)", "", url.hostname or "")
+    candidate: str | None = None
+    if host == "youtu.be":
+        candidate = url.path.lstrip("/").split("/")[0]
+    elif host in ("youtube.com", "youtube-nocookie.com"):
+        candidate = parse_qs(url.query).get("v", [None])[0]
+        if not candidate:
+            match = re.match(r"^/(?:shorts|embed|live|v)/([^/?]+)", url.path)
+            candidate = match.group(1) if match else None
+    if not candidate or not VIDEO_ID_PATTERN.match(candidate):
+        raise ValidationError("Link YouTube không hợp lệ")
+    return candidate
+
+
+def rings_on(schedule: Schedule, day: date, holidays: set[str]) -> bool:
+    return schedule.enabled and day.weekday() in [(d - 1) % 7 for d in schedule.weekdays] and day.isoformat() not in holidays
+
+
+def next_break(schedules: list[Schedule], holidays: list[Holiday], now: datetime, timezone: str) -> NextBreak | None:
+    local = now.astimezone(ZoneInfo(timezone))
+    closed = {h.day for h in holidays}
+    for offset in range(0, 15):
+        day = (local + timedelta(days=offset)).date()
+        candidates = sorted(
+            (s for s in schedules if rings_on(s, day, closed)),
+            key=lambda s: s.minute_of_day,
+        )
+        for schedule in candidates:
+            hours, minutes = schedule.time.split(":")
+            starts = datetime(day.year, day.month, day.day, int(hours), int(minutes), tzinfo=ZoneInfo(timezone))
+            if starts > local:
+                return NextBreak(schedule, starts)
+    return None
+
+
+def upcoming_breaks(schedules: list[Schedule], holidays: list[Holiday], now: datetime, timezone: str, limit: int) -> list[NextBreak]:
+    found: list[NextBreak] = []
+    cursor = now
+    while len(found) < limit:
+        upcoming = next_break(schedules, holidays, cursor, timezone)
+        if not upcoming:
+            break
+        found.append(upcoming)
+        cursor = upcoming.starts_at
+    return found
+
+
+SONG_ESTIMATE_MINUTES = 4
+
+
+def estimate_slots(queue: list[SongRequest], breaks: list[NextBreak]) -> dict[str, NextBreak]:
+    slots: dict[str, NextBreak] = {}
+    waiting = [r for r in queue if r.status == "queued"]
+    for upcoming in breaks:
+        minutes = upcoming.schedule.music_minutes
+        capacity = len(waiting) if minutes == 0 else max(1, minutes // SONG_ESTIMATE_MINUTES)
+        for request in waiting[:capacity]:
+            slots[request.id] = upcoming
+        waiting = waiting[capacity:]
+        if not waiting:
+            break
+    return slots
+
+
+def break_id(schedule_id: str, starts_on: date) -> str:
+    return f"{starts_on.isoformat()}:{schedule_id}"

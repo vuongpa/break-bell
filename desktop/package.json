@@ -1,0 +1,52 @@
+{
+  "name": "school-bell",
+  "productName": "Chuông Ra Chơi",
+  "version": "1.0.0",
+  "description": "Chuông ra chơi tự động: chuông, lời nhắn đọc bằng giọng nói, rồi phát nhạc",
+  "main": "dist/main/main.js",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "tsc -p tsconfig.renderer.json && tsc -p tsconfig.json && node scripts/copy-static.mjs",
+    "start": "npm run build && electron . $ELECTRON_FLAGS",
+    "test": "npm run build && node --test dist/test",
+    "dist:mac": "npm run build && electron-builder --mac",
+    "dist:win": "npm run build && electron-builder --win",
+    "dist:linux": "npm run build && electron-builder --linux"
+  },
+  "build": {
+    "appId": "vn.school-bell.app",
+    "files": [
+      "dist/**/*",
+      "!dist/test/**",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.education"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Education",
+      "maintainer": "school-bell"
+    },
+    "directories": {
+      "output": "release"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "typescript": "^5.9.3"
+  }
+}

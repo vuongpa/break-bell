@@ -1,0 +1,260 @@
+from __future__ import annotations
+
+import hashlib
+import hmac
+import os
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+from .data_service import BellDataService, bell_data
+from .domain import MAX_MESSAGE, Device, Holiday, Schedule, Settings, ValidationError
+from .gateways import SpeechUnavailable, TextToSpeechGateway, YouTubeOEmbedGateway
+from .services import BoardService, DeviceService, SongOrderService, utcnow
+
+ADMIN_COOKIE = "bell_admin"
+
+
+def admin_token() -> str | None:
+    password = os.environ.get("ADMIN_PASSWORD")
+    return hmac.new(password.encode(), b"school-bell-admin", hashlib.sha256).hexdigest() if password else None
+
+
+def data() -> BellDataService:
+    return bell_data()
+
+
+Data = Annotated[BellDataService, Depends(data)]
+
+
+def require_admin(request: Request) -> None:
+    token = admin_token()
+    cookie = request.cookies.get(ADMIN_COOKIE, "")
+    if not token or not hmac.compare_digest(cookie, token):
+        raise HTTPException(401, "Cần đăng nhập admin")
+
+
+def require_device(store: Data, authorization: Annotated[str, Header()] = "") -> Device:
+    device = DeviceService(store).authenticate(authorization.removeprefix("Bearer ").strip())
+    if not device:
+        raise HTTPException(401, "Máy phát chưa được ghép hoặc đã bị gỡ")
+    return device
+
+
+def client_key(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    ip = forwarded or (request.client.host if request.client else "local")
+    return hashlib.sha256(ip.encode()).hexdigest()[:16]
+
+
+async def speech(text: str) -> Response:
+    text = text.strip()
+    if not text or len(text) > MAX_MESSAGE:
+        raise HTTPException(400, "Lời nhắn trống hoặc quá dài")
+    try:
+        audio = await TextToSpeechGateway().synthesize(text)
+    except SpeechUnavailable as error:
+        raise HTTPException(502, str(error)) from error
+    return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+
+
+class OrderBody(BaseModel):
+    link: str = Field(max_length=500)
+    requester: str = Field(max_length=200)
+    dedication: str = Field(default="", max_length=500)
+
+
+class LoginBody(BaseModel):
+    password: str
+
+
+class MoveBody(BaseModel):
+    direction: int = Field(ge=-1, le=1)
+
+
+class NameBody(BaseModel):
+    name: str = Field(max_length=200)
+
+
+class PairBody(BaseModel):
+    code: str = Field(max_length=20)
+
+
+class HeartbeatBody(BaseModel):
+    client_time: str | None = None
+    app_version: str = ""
+    now_playing: str = ""
+
+
+class PlayedBody(BaseModel):
+    request_id: str
+    schedule_id: str
+    starts_on: str
+
+
+class SpeechBody(BaseModel):
+    text: str
+
+
+public = APIRouter(prefix="/api")
+admin = APIRouter(prefix="/api/admin", dependencies=[Depends(require_admin)])
+device = APIRouter(prefix="/api/device")
+
+
+@public.get("/board")
+def board(store: Data) -> dict:
+    return BoardService(store).public_board(utcnow())
+
+
+@public.post("/orders", status_code=201)
+async def order(body: OrderBody, request: Request, store: Data) -> dict:
+    song = await SongOrderService(store, YouTubeOEmbedGateway()).order(
+        body.link, body.requester, body.dedication, client_key(request)
+    )
+    return song.to_dict()
+
+
+@public.post("/session")
+def login(body: LoginBody, response: Response) -> dict:
+    password = os.environ.get("ADMIN_PASSWORD") or ""
+    if not password or not hmac.compare_digest(body.password, password):
+        raise HTTPException(401, "Sai mật khẩu")
+    response.set_cookie(
+        ADMIN_COOKIE,
+        admin_token() or "",
+        httponly=True,
+        samesite="lax",
+        secure=bool(os.environ.get("VERCEL")),
+        max_age=60 * 60 * 24 * 30,
+    )
+    return {"ok": True}
+
+
+@public.delete("/session")
+def logout(response: Response) -> dict:
+    response.delete_cookie(ADMIN_COOKIE)
+    return {"ok": True}
+
+
+@admin.get("/board")
+def admin_board(store: Data) -> dict:
+    return BoardService(store).admin_board(utcnow())
+
+
+@admin.put("/schedules/{schedule_id}")
+def save_schedule(schedule_id: str, body: dict, store: Data) -> dict:
+    schedule = Schedule.parse(body, None if schedule_id == "new" else schedule_id)
+    store.save_schedule(schedule)
+    return schedule.to_dict()
+
+
+@admin.delete("/schedules/{schedule_id}")
+def delete_schedule(schedule_id: str, store: Data) -> dict:
+    store.delete_schedule(schedule_id)
+    return {"ok": True}
+
+
+@admin.put("/holidays")
+def save_holiday(body: dict, store: Data) -> dict:
+    holiday = Holiday.parse(body)
+    store.save_holiday(holiday)
+    return holiday.to_dict()
+
+
+@admin.delete("/holidays/{day}")
+def delete_holiday(day: str, store: Data) -> dict:
+    store.delete_holiday(day)
+    return {"ok": True}
+
+
+@admin.put("/settings")
+def save_settings(body: dict, store: Data) -> dict:
+    settings = Settings.parse(body, store.settings())
+    store.save_settings(settings)
+    return settings.to_dict()
+
+
+@admin.delete("/queue/{request_id}")
+def remove_request(request_id: str, store: Data) -> dict:
+    store.remove_request(request_id)
+    return {"ok": True}
+
+
+@admin.post("/queue/{request_id}/move")
+def move_request(request_id: str, body: MoveBody, store: Data) -> dict:
+    store.move_request(request_id, body.direction)
+    return {"ok": True}
+
+
+@admin.post("/queue/{request_id}/approve")
+def approve_request(request_id: str, store: Data) -> dict:
+    SongOrderService(store, YouTubeOEmbedGateway()).approve(request_id)
+    return {"ok": True}
+
+
+@admin.post("/devices", status_code=201)
+def create_device(body: NameBody, store: Data) -> dict:
+    created = DeviceService(store).create(body.name)
+    return {"id": created.id, "name": created.name, "pairing_code": created.pairing_code}
+
+
+@admin.post("/devices/{device_id}/pairing-code")
+def new_pairing_code(device_id: str, store: Data) -> dict:
+    found = store.device(device_id)
+    if not found or found.token_hash:
+        raise HTTPException(404, "Không có máy chờ ghép này")
+    return {"pairing_code": DeviceService(store).issue_pairing_code(found)}
+
+
+@admin.delete("/devices/{device_id}")
+def delete_device(device_id: str, store: Data) -> dict:
+    found = store.device(device_id)
+    if found:
+        store.delete_device(found)
+    return {"ok": True}
+
+
+@admin.get("/speech")
+async def admin_speech(text: str) -> Response:
+    return await speech(text)
+
+
+@device.post("/pair")
+def pair(body: PairBody, store: Data) -> dict:
+    paired, token = DeviceService(store).pair(body.code)
+    return {"device_id": paired.id, "name": paired.name, "token": token}
+
+
+@device.post("/heartbeat")
+def heartbeat(body: HeartbeatBody, store: Data, me: Annotated[Device, Depends(require_device)]) -> dict:
+    return DeviceService(store).heartbeat(me, body.client_time, body.app_version, body.now_playing)
+
+
+@device.get("/program")
+def program(store: Data, me: Annotated[Device, Depends(require_device)]) -> dict:
+    return DeviceService(store).program(me, utcnow())
+
+
+@device.post("/played")
+def played(body: PlayedBody, store: Data, me: Annotated[Device, Depends(require_device)]) -> dict:
+    return {"claimed": DeviceService(store).played(me, body.request_id, body.schedule_id, body.starts_on)}
+
+
+@device.post("/speech")
+async def device_speech(body: SpeechBody, me: Annotated[Device, Depends(require_device)]) -> Response:
+    return await speech(body.text)
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="Chuông Ra Chơi", docs_url=None, redoc_url=None)
+
+    @app.exception_handler(ValidationError)
+    async def validation_error(_: Request, error: ValidationError) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=400)
+
+    app.include_router(public)
+    app.include_router(admin)
+    app.include_router(device)
+    return app

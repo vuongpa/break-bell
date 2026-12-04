@@ -1,0 +1,135 @@
+from datetime import datetime, timedelta, timezone
+
+import fakeredis
+import pytest
+from fastapi.testclient import TestClient
+
+from bell import api, data_service
+from bell.data_service import BellDataService
+from bell.domain import Holiday, Schedule, SongRequest, estimate_slots, next_break, parse_video_id
+from bell.gateways import VideoInfo
+
+
+@pytest.fixture
+def client(monkeypatch):
+    store = BellDataService(fakeredis.FakeRedis(decode_responses=True, server=fakeredis.FakeServer()))
+    monkeypatch.setattr(data_service, "_instance", store)
+    monkeypatch.setenv("ADMIN_PASSWORD", "secret")
+
+    async def lookup(self, video_id):
+        return VideoInfo(title=f"Bài {video_id}", channel="Kênh")
+
+    monkeypatch.setattr(api.YouTubeOEmbedGateway, "lookup", lookup)
+    return TestClient(api.create_app())
+
+
+def login(client):
+    assert client.post("/api/session", json={"password": "secret"}).status_code == 200
+
+
+def order(client, video, name="Lan 7A", ip="1.1.1.1"):
+    return client.post(
+        "/api/orders",
+        json={"link": f"https://youtu.be/{video}", "requester": name},
+        headers={"x-forwarded-for": ip},
+    )
+
+
+def pair_device(client, name):
+    code = client.post("/api/admin/devices", json={"name": name}).json()["pairing_code"]
+    response = client.post("/api/device/pair", json={"code": code.lower()})
+    assert response.status_code == 200
+    return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+def test_three_devices_share_one_queue_and_each_song_is_played_once(client):
+    login(client)
+    client.put("/api/admin/schedules/new", json={"time": "09:30", "weekdays": [1, 2, 3, 4, 5], "message": "Ra chơi"})
+    assert order(client, "aaaaaaaaaaa").status_code == 201
+    assert order(client, "bbbbbbbbbbb", "Minh 8B").status_code == 201
+
+    devices = [pair_device(client, f"Máy {i}") for i in range(1, 4)]
+    programs = [client.get("/api/device/program", headers=h).json() for h in devices]
+    assert all([s["video_id"] for s in p["queue"]] == ["aaaaaaaaaaa", "bbbbbbbbbbb"] for p in programs)
+
+    first = programs[0]["queue"][0]["id"]
+    schedule_id = programs[0]["schedules"][0]["id"]
+    claims = [
+        client.post(
+            "/api/device/played",
+            json={"request_id": first, "schedule_id": schedule_id, "starts_on": "2026-12-07"},
+            headers=h,
+        ).json()["claimed"]
+        for h in devices
+    ]
+    assert claims == [True, False, False]
+
+    board = client.get("/api/board").json()
+    assert [s["video_id"] for s in board["queue"]] == ["bbbbbbbbbbb"]
+    assert board["recent"][0]["video_id"] == "aaaaaaaaaaa"
+
+
+def test_devices_report_health_and_clock_offset(client):
+    login(client)
+    headers = pair_device(client, "Máy sân trường")
+    ahead = (datetime.now(timezone.utc) + timedelta(seconds=7)).isoformat()
+    client.post("/api/device/heartbeat", json={"client_time": ahead, "app_version": "1.0.0"}, headers=headers)
+    [device] = client.get("/api/admin/board").json()["devices"]
+    assert device["online"] and device["paired"]
+    assert 6000 <= device["clock_offset_ms"] <= 8000
+
+
+def test_pairing_code_works_once(client):
+    login(client)
+    code = client.post("/api/admin/devices", json={"name": "Máy 1"}).json()["pairing_code"]
+    assert client.post("/api/device/pair", json={"code": code}).status_code == 200
+    assert client.post("/api/device/pair", json={"code": code}).status_code == 400
+
+
+def test_admin_routes_need_login_and_devices_need_token(client):
+    assert client.get("/api/admin/board").status_code == 401
+    assert client.get("/api/device/program", headers={"Authorization": "Bearer nope"}).status_code == 401
+
+
+def test_orders_reject_duplicates_and_floods(client):
+    assert order(client, "aaaaaaaaaaa").status_code == 201
+    duplicate = order(client, "aaaaaaaaaaa", ip="2.2.2.2")
+    assert duplicate.status_code == 400 and "đã có" in duplicate.json()["detail"]
+    for i in range(4):
+        assert order(client, f"cccccccccc{i}").status_code == 201
+    assert order(client, "ddddddddddd").status_code == 400
+    assert order(client, "ddddddddddd", ip="9.9.9.9").status_code == 201
+
+
+def test_approval_mode_holds_orders_until_admin_approves(client):
+    login(client)
+    client.put("/api/admin/settings", json={"require_approval": True})
+    song = order(client, "aaaaaaaaaaa").json()
+    assert client.get("/api/board").json()["queue"] == []
+    client.post(f"/api/admin/queue/{song['id']}/approve")
+    assert [s["id"] for s in client.get("/api/board").json()["queue"]] == [song["id"]]
+
+
+@pytest.mark.parametrize(
+    "link",
+    ["https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1", "https://youtu.be/dQw4w9WgXcQ?si=x", "youtube.com/shorts/dQw4w9WgXcQ", "dQw4w9WgXcQ"],
+)
+def test_parse_video_id(link):
+    assert parse_video_id(link) == "dQw4w9WgXcQ"
+
+
+def test_next_break_skips_holidays_and_weekends():
+    schedule = Schedule.parse({"time": "09:30", "weekdays": [1, 2, 3, 4, 5]})
+    friday_noon = datetime(2026, 12, 4, 5, 0, tzinfo=timezone.utc)
+    monday = "2026-12-07"
+    upcoming = next_break([schedule], [Holiday(monday, "Nghỉ bù")], friday_noon, "Asia/Ho_Chi_Minh")
+    assert upcoming.starts_at.date().isoformat() == "2026-12-08"
+
+
+def test_estimate_slots_spreads_queue_over_breaks():
+    schedule = Schedule.parse({"time": "09:30", "weekdays": [1, 2, 3, 4, 5], "music_minutes": 8})
+    now = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
+    breaks = [next_break([schedule], [], now, "Asia/Ho_Chi_Minh"), next_break([schedule], [], now + timedelta(days=1), "Asia/Ho_Chi_Minh")]
+    queue = [SongRequest(str(i), "aaaaaaaaaaa", "t", "", "x", "", "") for i in range(3)]
+    slots = estimate_slots(queue, breaks)
+    assert [slots[str(i)].starts_at.day for i in range(3)] == [7, 7, 8]

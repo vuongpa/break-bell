@@ -1,0 +1,15 @@
+export const enum Channel {
+  LoadSettings = 'settings:load',
+  SaveSettings = 'settings:save',
+  Status = 'status:get',
+  SyncNow = 'status:sync',
+  PickBell = 'dialog:pick-bell',
+  Rehearse = 'bell:rehearse',
+  Stop = 'bell:stop',
+  PlayerState = 'player:state',
+  SongStarted = 'player:song-started',
+  PlayerPlay = 'player:play',
+  PlayerStop = 'player:stop',
+  Warning = 'player:warning',
+  StatusChanged = 'status:changed',
+}
