@@ -79,6 +79,15 @@ export interface StatusView {
   clockOffsetMs: number;
 }
 
+export type UpdateState =
+  | { state: 'unsupported' }
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'latest' }
+  | { state: 'downloading'; version: string; percent: number }
+  | { state: 'ready'; version: string }
+  | { state: 'failed'; reason: string };
+
 export interface LocalPreferences {
   bellFile: string | null;
   launchAtLogin: boolean;
@@ -87,6 +96,7 @@ export interface LocalPreferences {
 export interface PreferencesView extends LocalPreferences {
   serverBellName: string | null;
   version: string;
+  update: UpdateState;
 }
 
 export interface BellApi {
@@ -97,6 +107,9 @@ export interface BellApi {
   savePreferences(preferences: LocalPreferences): Promise<PreferencesView>;
   pickBellFile(): Promise<string | null>;
   syncNow(): Promise<StatusView>;
+  checkUpdate(): Promise<UpdateState>;
+  installUpdate(): Promise<void>;
+  onUpdate(listener: (state: UpdateState) => void): void;
   rehearse(): Promise<void>;
   stop(): Promise<void>;
   reportPlayer(state: PlayerState): void;

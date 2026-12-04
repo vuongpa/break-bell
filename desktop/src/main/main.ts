@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { BellScheduler, breakInProgress, nextBreak, type Timetable } from '../domain/bell-timing';
 import { BreakProgramComposer, dedicationLine } from '../domain/break-program';
 import { normalizeServerUrl } from '../domain/parsing';
-import type { LocalPreferences, PlayerState, PreferencesView, StatusView } from '../shared/contract';
+import type { LocalPreferences, PlayerState, PreferencesView, StatusView, UpdateState } from '../shared/contract';
 import { AppUpdater } from './app-updater';
 import { BellServerGateway } from './bell-server-gateway';
 import { BellSoundLibrary } from './bell-sound-library';
@@ -52,6 +52,7 @@ class BreakBellApp implements PlayerController {
   );
   private readonly updater = new AppUpdater({
     busy: () => this.player.playing || breakInProgress(this.timetable(), this.sync.now()) !== null || this.nextBreakSoon(),
+    changed: (state) => this.window.update(state),
   });
   private tray: Tray | null = null;
   private bellWarned = '';
@@ -112,13 +113,21 @@ class BreakBellApp implements PlayerController {
 
   preferences(): PreferencesView {
     const { bellFile, launchAtLogin } = this.store.settings;
-    return { bellFile, launchAtLogin, serverBellName: this.sync.program.bell?.name ?? null, version: app.getVersion() };
+    return { bellFile, launchAtLogin, serverBellName: this.sync.program.bell?.name ?? null, version: app.getVersion(), update: this.updater.state };
   }
 
   savePreferences(value: LocalPreferences): PreferencesView {
     const saved = this.store.save({ ...this.store.settings, bellFile: value.bellFile, launchAtLogin: value.launchAtLogin });
     this.launcher.apply(saved.launchAtLogin);
     return this.preferences();
+  }
+
+  checkUpdate(): Promise<UpdateState> {
+    return this.updater.check();
+  }
+
+  installUpdate(): void {
+    this.updater.installNow();
   }
 
   async syncNow(): Promise<StatusView> {

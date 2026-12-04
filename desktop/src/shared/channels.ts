@@ -14,4 +14,7 @@ export const enum Channel {
   PlayerStop = 'player:stop',
   Warning = 'player:warning',
   StatusChanged = 'status:changed',
+  CheckUpdate = 'update:check',
+  InstallUpdate = 'update:install',
+  UpdateChanged = 'update:changed',
 }

@@ -27,9 +27,12 @@ jobs:
       - run: npm ci
       - run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version
       - run: npm run build
-      - run: npx electron-builder --win --publish always
+      - run: npx electron-builder --win --publish never
+      - run: gh release create "v1.0.${{ github.run_number }}" --target "${{ github.sha }}" --title "Break Bell 1.0.${{ github.run_number }}" --notes "$NOTES" release/Break-Bell-Setup-*.exe release/Break-Bell-Setup-*.exe.blockmap release/latest.yml
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NOTES: ${{ github.event.head_commit.message }}
       - uses: actions/upload-artifact@v4
         with:
           name: break-bell-windows

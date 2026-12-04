@@ -50,7 +50,10 @@
         "repo": "break-bell",
         "releaseType": "release"
       }
-    ]
+    ],
+    "nsis": {
+      "artifactName": "Break-Bell-Setup-${version}.${ext}"
+    }
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

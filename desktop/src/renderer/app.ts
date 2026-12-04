@@ -1,4 +1,4 @@
-import type { BellApi, PlayerState, StatusView, SyncState, TrackKind } from '../shared/contract.js';
+import type { BellApi, PlayerState, StatusView, SyncState, TrackKind, UpdateState } from '../shared/contract.js';
 import { byId, fileName, h } from './dom.js';
 import { SequentialPlayer } from './player.js';
 
@@ -121,6 +121,51 @@ function showPlayer(state: PlayerState, status: StatusView | null): void {
   byId('rehearse-hint').hidden = state.playing;
 }
 
+function describeUpdate(update: UpdateState): { note: string; button: string; disabled: boolean } {
+  switch (update.state) {
+    case 'unsupported':
+      return { note: 'This build updates by installing a new copy.', button: 'Check for updates', disabled: true };
+    case 'idle':
+      return { note: 'Checks every hour and installs when no break is on.', button: 'Check for updates', disabled: false };
+    case 'checking':
+      return { note: 'Checking for a new version…', button: 'Checking…', disabled: true };
+    case 'latest':
+      return { note: 'This is the newest version.', button: 'Check for updates', disabled: false };
+    case 'downloading':
+      return { note: `Downloading ${update.version}… ${update.percent}%`, button: 'Downloading…', disabled: true };
+    case 'ready':
+      return { note: `${update.version} is ready. It installs by itself when no break is on.`, button: 'Restart and update', disabled: false };
+    case 'failed':
+      return { note: `Couldn't check for updates: ${update.reason}`, button: 'Try again', disabled: false };
+  }
+}
+
+let currentUpdate: UpdateState = { state: 'idle' };
+
+function showUpdate(update: UpdateState): void {
+  currentUpdate = update;
+  const view = describeUpdate(update);
+  const button = byId<HTMLButtonElement>('update-button');
+  button.textContent = view.button;
+  button.disabled = view.disabled;
+  button.classList.toggle('quiet', update.state !== 'ready');
+  const note = byId('update-state');
+  note.textContent = view.note;
+  note.dataset.tone = update.state === 'failed' ? 'bad' : update.state === 'ready' ? 'ok' : '';
+}
+
+function wireUpdates(api: BellApi): void {
+  api.onUpdate(showUpdate);
+  byId('update-button').addEventListener('click', async () => {
+    if (currentUpdate.state === 'ready') {
+      await api.installUpdate();
+      return;
+    }
+    showUpdate({ state: 'checking' });
+    showUpdate(await api.checkUpdate());
+  });
+}
+
 function wirePairing(api: BellApi): void {
   const form = byId<HTMLFormElement>('pair-form');
   const error = byId('pair-error');
@@ -160,7 +205,8 @@ function wirePreferences(api: BellApi): void {
   byId('open-preferences').addEventListener('click', async () => {
     const preferences = await api.preferences();
     serverBellName = preferences.serverBellName;
-    byId('app-version').textContent = `Break Bell ${preferences.version} · updates itself when no break is on`;
+    byId('app-version').textContent = `Break Bell ${preferences.version}`;
+    showUpdate(preferences.update);
     setBell(preferences.bellFile);
     (form.elements.namedItem('launch') as HTMLInputElement).checked = preferences.launchAtLogin;
     dialog.showModal();
@@ -210,6 +256,7 @@ async function main(): Promise<void> {
 
   wirePairing(api);
   wirePreferences(api);
+  wireUpdates(api);
   byId('stop').addEventListener('click', () => player.stop());
   byId('rehearse').addEventListener('click', () => void api.rehearse());
   byId('sync-now').addEventListener('click', async () => render(await api.syncNow()));

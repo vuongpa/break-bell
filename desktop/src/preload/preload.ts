@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { Channel } from '../shared/channels';
-import type { BellApi, BreakProgram, StatusView } from '../shared/contract';
+import type { BellApi, BreakProgram, StatusView, UpdateState } from '../shared/contract';
 
 const api: BellApi = {
   status: () => ipcRenderer.invoke(Channel.Status),
@@ -10,6 +10,8 @@ const api: BellApi = {
   savePreferences: (preferences) => ipcRenderer.invoke(Channel.SavePreferences, preferences),
   pickBellFile: () => ipcRenderer.invoke(Channel.PickBell),
   syncNow: () => ipcRenderer.invoke(Channel.SyncNow),
+  checkUpdate: () => ipcRenderer.invoke(Channel.CheckUpdate),
+  installUpdate: () => ipcRenderer.invoke(Channel.InstallUpdate),
   rehearse: () => ipcRenderer.invoke(Channel.Rehearse),
   stop: () => ipcRenderer.invoke(Channel.Stop),
   reportPlayer: (state) => ipcRenderer.send(Channel.PlayerState, state),
@@ -22,6 +24,9 @@ const api: BellApi = {
   },
   onWarning: (listener) => {
     ipcRenderer.on(Channel.Warning, (_event, message: string) => listener(message));
+  },
+  onUpdate: (listener) => {
+    ipcRenderer.on(Channel.UpdateChanged, (_event, state: UpdateState) => listener(state));
   },
   onStatus: (listener) => {
     ipcRenderer.on(Channel.StatusChanged, (_event, status: StatusView) => listener(status));

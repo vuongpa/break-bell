@@ -1,7 +1,7 @@
 import { BrowserWindow, nativeImage } from 'electron';
 import { join } from 'node:path';
 import { Channel } from '../shared/channels';
-import type { BreakProgram, StatusView } from '../shared/contract';
+import type { BreakProgram, StatusView, UpdateState } from '../shared/contract';
 import type { PlayerOutput } from './break-coordinator';
 
 export class BellWindow implements PlayerOutput {
@@ -67,6 +67,10 @@ export class BellWindow implements PlayerOutput {
 
   warn(message: string): void {
     this.window?.webContents.send(Channel.Warning, message);
+  }
+
+  update(state: UpdateState): void {
+    this.window?.webContents.send(Channel.UpdateChanged, state);
   }
 
   status(view: StatusView): void {

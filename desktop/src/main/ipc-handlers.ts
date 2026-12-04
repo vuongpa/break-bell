@@ -1,6 +1,6 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron';
 import { Channel } from '../shared/channels';
-import type { LocalPreferences, PlayerState, PreferencesView, StatusView } from '../shared/contract';
+import type { LocalPreferences, PlayerState, PreferencesView, StatusView, UpdateState } from '../shared/contract';
 
 const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac', 'opus', 'webm'];
 
@@ -11,6 +11,8 @@ export interface PlayerController {
   preferences(): PreferencesView;
   savePreferences(value: LocalPreferences): PreferencesView;
   syncNow(): Promise<StatusView>;
+  checkUpdate(): Promise<UpdateState>;
+  installUpdate(): void;
   rehearse(): Promise<void>;
   stop(): void;
   playerChanged(state: PlayerState): void;
@@ -24,6 +26,8 @@ export function registerIpcHandlers(controller: PlayerController): void {
   ipcMain.handle(Channel.Preferences, () => controller.preferences());
   ipcMain.handle(Channel.SavePreferences, (_event, value: LocalPreferences) => controller.savePreferences(value));
   ipcMain.handle(Channel.SyncNow, () => controller.syncNow());
+  ipcMain.handle(Channel.CheckUpdate, () => controller.checkUpdate());
+  ipcMain.handle(Channel.InstallUpdate, () => controller.installUpdate());
   ipcMain.handle(Channel.Rehearse, () => controller.rehearse());
   ipcMain.handle(Channel.Stop, () => controller.stop());
 
