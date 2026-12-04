@@ -42,7 +42,15 @@
     "directories": {
       "output": "release"
     },
-    "icon": "assets/icon.png"
+    "icon": "assets/icon.png",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "vuongpa",
+        "repo": "break-bell",
+        "releaseType": "release"
+      }
+    ]
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
@@ -53,5 +61,8 @@
   "author": {
     "name": "Break Bell"
   },
-  "homepage": "https://break-bell.vercel.app"
+  "homepage": "https://break-bell.vercel.app",
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
 }

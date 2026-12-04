@@ -8,6 +8,9 @@ on:
       - desktop/**
       - .github/workflows/desktop.yml
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -22,8 +25,11 @@ jobs:
           cache: npm
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci
+      - run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version
       - run: npm run build
-      - run: npx electron-builder --win --publish never
+      - run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v4
         with:
           name: break-bell-windows

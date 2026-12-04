@@ -58,10 +58,10 @@ Loa giải lao chung của văn phòng: hai lần một ngày nó gọi mọi ng
 | Player app | Chưa ghép → màn ghép | — | Offline: nhãn hổ phách, vẫn rung theo lịch lưu | — | — | Đang phát + Stop | Mã sai: báo dưới ô |
 
 ## 7. Quan điểm diện mạo (anh Vương chọn hướng C · Trang vở, 04/12)
-- **Lớp cá tính duy nhất: lời gửi viết tay.** Lời người gửi viết cho đồng nghiệp hiện bằng Patrick Hand màu mực xanh. Mọi chỗ khác nghiêm, gọn.
+- **Lớp cá tính: chữ viết tay toàn bộ** (chủ sản phẩm chốt 04/12). Mọi chữ dùng Patrick Hand; lời gửi nổi bằng màu mực xanh và cỡ lớn hơn. Bố cục vẫn nghiêm, gọn.
 - **Nền:** giấy `#fbfaf6`; kẻ dòng chỉ ở đầu trang Request. Admin và player nền trơn.
 - **Màu mang nghĩa:** mực xanh `#2347a8` = hành động và "bài của bạn"; xanh lá `#2e7d4f` = online/sẵn sàng; hổ phách `#a86400` = chờ duyệt, lệch giờ, offline nhưng vẫn chạy; đỏ `#b3261e` = lỗi. Chữ `#1f2633`, phụ `#6f695e`, kẻ `#e7e1d6`.
-- **Font:** Lora (tiêu đề, giờ) + Be Vietnam Pro (thân, số tabular) + Patrick Hand (chỉ lời gửi). Có subset tiếng Việt cho tên người, lời gửi tiếng Việt. Tự host.
+- **Font:** Patrick Hand cho mọi chữ (một độ đậm, không đậm giả, font-size-adjust 0.53, chữ nhỏ nhất 14 px). Có subset tiếng Việt. Tự host.
 - **Thang chữ:** 12 / 14 / 16 / 20 / 28; số chính 44 (Request), 56 (Today), 72 (player).
 - **Khoảng cách:** 4 / 8 / 12 / 16 / 24 / 32 / 48. **Bo góc:** 10, 14.
 - **Ngôn ngữ UI:** tiếng Anh, giọng nói chuyện ("Plays at 15:00 today"), không nhãn kiểu database.

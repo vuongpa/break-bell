@@ -5,6 +5,7 @@ import { BellScheduler, breakInProgress, nextBreak, type Timetable } from '../do
 import { BreakProgramComposer, dedicationLine } from '../domain/break-program';
 import { normalizeServerUrl } from '../domain/parsing';
 import type { LocalPreferences, PlayerState, PreferencesView, StatusView } from '../shared/contract';
+import { AppUpdater } from './app-updater';
 import { BellServerGateway } from './bell-server-gateway';
 import { BellSoundLibrary } from './bell-sound-library';
 import { BellWindow } from './bell-window';
@@ -49,6 +50,9 @@ class BreakBellApp implements PlayerController {
     (due) => void this.coordinator.ring(due),
     () => this.sync.now(),
   );
+  private readonly updater = new AppUpdater({
+    busy: () => this.player.playing || breakInProgress(this.timetable(), this.sync.now()) !== null || this.nextBreakSoon(),
+  });
   private tray: Tray | null = null;
   private bellWarned = '';
   private heartbeat: NodeJS.Timeout | null = null;
@@ -70,6 +74,7 @@ class BreakBellApp implements PlayerController {
     this.heartbeat = setInterval(() => void this.beat(), HEARTBEAT_MS);
     void this.beat();
     powerSaveBlocker.start('prevent-app-suspension');
+    this.updater.start();
   }
 
   status(): StatusView {
@@ -107,7 +112,7 @@ class BreakBellApp implements PlayerController {
 
   preferences(): PreferencesView {
     const { bellFile, launchAtLogin } = this.store.settings;
-    return { bellFile, launchAtLogin, serverBellName: this.sync.program.bell?.name ?? null };
+    return { bellFile, launchAtLogin, serverBellName: this.sync.program.bell?.name ?? null, version: app.getVersion() };
   }
 
   savePreferences(value: LocalPreferences): PreferencesView {
@@ -151,10 +156,16 @@ class BreakBellApp implements PlayerController {
   }
 
   prepareToQuit(): void {
+    this.updater.stop();
     this.scheduler.stop();
     this.sync.stop();
     if (this.heartbeat) clearInterval(this.heartbeat);
     this.window.prepareToQuit();
+  }
+
+  private nextBreakSoon(): boolean {
+    const next = nextBreak(this.timetable(), this.sync.now());
+    return next !== null && next.startsAt.getTime() - this.sync.now().getTime() < 10 * 60 * 1000;
   }
 
   private timetable(): Timetable {

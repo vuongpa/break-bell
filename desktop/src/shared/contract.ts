@@ -86,6 +86,7 @@ export interface LocalPreferences {
 
 export interface PreferencesView extends LocalPreferences {
   serverBellName: string | null;
+  version: string;
 }
 
 export interface BellApi {

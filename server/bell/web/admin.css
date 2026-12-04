@@ -275,7 +275,7 @@
 }
 
 .tag {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
   border: 1px solid var(--rule);
   border-radius: 999px;
@@ -347,7 +347,7 @@
 }
 
 .player-meta {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 
@@ -407,7 +407,7 @@
 }
 
 .history-title {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -472,7 +472,7 @@
 
 .what small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .split-detail {
@@ -882,4 +882,20 @@
 .voice.add .hint {
   flex-basis: 100%;
   padding-left: 30px;
+}
+
+.players.compact {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.count {
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.count.warn {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

@@ -80,6 +80,8 @@ npm run dist:win      # release/Break Bell Setup 1.0.0.exe  (chạy trên Window
 npm run dist:linux    # release/Break Bell-1.0.0.AppImage và break-bell_1.0.0_amd64.deb
 ```
 
+**Bản Windows** do GitHub Actions build mỗi lần push `desktop/**` lên main (workflow "Windows app"), đánh số `1.0.<số lượt chạy>` và đăng lên GitHub Releases. Máy đã cài tự kiểm bản mới mỗi giờ, tải ngầm, rồi tự cài và mở lại khi không có giờ giải lao nào đang chạy hoặc sắp tới trong 10 phút. Bản macOS chưa ký số nên không tự cập nhật được.
+
 App chưa ký số:
 
 - macOS: lần đầu chuột phải vào app, chọn **Open**. Nếu vẫn bị chặn thì chạy `xattr -dr com.apple.quarantine "/Applications/Break Bell.app"`.

@@ -160,6 +160,7 @@ function wirePreferences(api: BellApi): void {
   byId('open-preferences').addEventListener('click', async () => {
     const preferences = await api.preferences();
     serverBellName = preferences.serverBellName;
+    byId('app-version').textContent = `Break Bell ${preferences.version} · updates itself when no break is on`;
     setBell(preferences.bellFile);
     (form.elements.namedItem('launch') as HTMLInputElement).checked = preferences.launchAtLogin;
     dialog.showModal();

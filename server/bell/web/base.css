@@ -21,9 +21,9 @@
   --s7: 48px;
   --r1: 10px;
   --r2: 14px;
-  --serif: 'Lora', Georgia, serif;
-  --sans: 'Be Vietnam Pro', system-ui, sans-serif;
   --hand: 'Patrick Hand', 'Comic Sans MS', cursive;
+  --serif: var(--hand);
+  --sans: var(--hand);
   color: var(--ink);
   background: var(--paper);
   font: 400 16px/1.45 var(--sans);
@@ -32,6 +32,8 @@
 
 * {
   box-sizing: border-box;
+  font-size-adjust: 0.53 !important;
+  font-synthesis-weight: none;
 }
 
 body {
@@ -78,7 +80,7 @@ button:disabled {
 }
 
 .field > span {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -227,7 +229,7 @@ html.loading::before {
 }
 
 .small {
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .dot {
@@ -291,7 +293,7 @@ html.loading::before {
 }
 
 .song-by {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 
@@ -325,4 +327,31 @@ html.loading::before {
   padding: 0;
   display: grid;
   gap: var(--s4);
+}
+
+.field > span {
+  color: var(--ink);
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+  font-style: italic;
+}
+
+input[type='date']:invalid::-webkit-datetime-edit {
+  color: var(--muted);
+}
+
+.button {
+  font-size: 16px;
+}
+
+.song-title {
+  font-size: 16px;
+}
+
+.song .hand {
+  font-size: 18px;
 }

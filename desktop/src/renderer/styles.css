@@ -18,9 +18,9 @@
   --s7: 48px;
   --r1: 10px;
   --r2: 14px;
-  --serif: 'Lora', Georgia, serif;
-  --sans: 'Be Vietnam Pro', system-ui, sans-serif;
-  --hand: 'Patrick Hand', cursive;
+  --hand: 'Patrick Hand', 'Comic Sans MS', cursive;
+  --serif: var(--hand);
+  --sans: var(--hand);
   color: var(--ink);
   background: var(--paper);
   font: 400 16px/1.45 var(--sans);
@@ -29,6 +29,8 @@
 
 * {
   box-sizing: border-box;
+  font-size-adjust: 0.53 !important;
+  font-synthesis-weight: none;
 }
 
 body {
@@ -74,7 +76,7 @@ button:disabled {
 }
 
 .small {
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .note {
@@ -91,7 +93,7 @@ button:disabled {
 }
 
 .field > span {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -274,7 +276,7 @@ button:disabled {
 }
 
 .song-by {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 
@@ -431,4 +433,24 @@ dialog::backdrop {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.field > span {
+  color: var(--ink);
+}
+
+.input::placeholder {
+  font-style: italic;
+}
+
+.button {
+  font-size: 16px;
+}
+
+.song-title {
+  font-size: 16px;
+}
+
+.hand {
+  font-size: 18px;
 }
