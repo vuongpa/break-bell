@@ -14,6 +14,7 @@ from .domain import (
     SongRequest,
     ValidationError,
     clean,
+    current_break,
     estimate_slots,
     new_id,
     next_break,
@@ -50,14 +51,14 @@ class SongOrderService:
         video_id = parse_video_id(link)
         name = clean(requester, MAX_REQUESTER)
         if not name:
-            raise ValidationError("Nhập tên người order")
+            raise ValidationError("Add your name")
         queue = self.data.queue()
         if any(r.video_id == video_id for r in queue):
-            raise ValidationError("Bài này đã có trong hàng chờ rồi")
+            raise ValidationError("That song is already in the queue")
         if len(queue) >= MAX_QUEUE:
-            raise ValidationError("Hàng chờ đã đầy, thử lại sau giờ ra chơi nhé")
+            raise ValidationError("The queue is full. Try again after the next break")
         if self.data.count_hit(f"order:{client_key}", ORDER_WINDOW_SECONDS) > ORDER_LIMIT:
-            raise ValidationError("Bạn order nhanh quá, đợi vài phút rồi thử lại")
+            raise ValidationError("You're sending songs too fast. Wait a few minutes")
         info = await self.videos.lookup(video_id)
         now = utcnow()
         request = SongRequest(
@@ -92,7 +93,10 @@ class BoardService:
         breaks = upcoming_breaks(schedules, holidays, now, settings.timezone, 30)
         slots = estimate_slots(queue, breaks)
         upcoming = breaks[0] if breaks else None
+        on_now = current_break(schedules, holidays, now, settings.timezone)
+        playing = next((d.now_playing for d in self.data.devices() if d.now_playing and d.public_dict(now, OFFLINE_AFTER)["online"]), "")
         return {
+            "on_now": {**on_now.to_dict(), "now_playing": playing} if on_now else None,
             "now": now.isoformat(),
             "timezone": settings.timezone,
             "next_break": upcoming.to_dict() if upcoming else None,
@@ -124,7 +128,7 @@ class DeviceService:
         self.data = data
 
     def create(self, name: str) -> Device:
-        device = Device(id=new_id(), name=clean(name, 60) or "Máy phát")
+        device = Device(id=new_id(), name=clean(name, 60) or "Player")
         self.issue_pairing_code(device)
         return device
 
@@ -139,7 +143,7 @@ class DeviceService:
     def pair(self, code: str) -> tuple[Device, str]:
         device = self.data.device_for_pairing_code(code.strip().upper())
         if not device or not device.pairing_expires or datetime.fromisoformat(device.pairing_expires) < utcnow():
-            raise ValidationError("Mã ghép không đúng hoặc đã hết hạn")
+            raise ValidationError("That pairing code is wrong or expired")
         token = secrets.token_urlsafe(32)
         old_code = code.strip().upper()
         device.token_hash = hash_token(token)

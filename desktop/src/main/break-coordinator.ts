@@ -1,5 +1,7 @@
-import type { BreakProgramComposer } from '../domain/break-program';
-import type { BreakProgram, BreakSchedule, Settings, SongRequest } from '../shared/contract';
+import type { BreakOccurrence } from '../domain/bell-timing';
+import type { BreakProgramComposer, BreakRequest } from '../domain/break-program';
+import type { BreakProgram } from '../shared/contract';
+import type { PlayedReporter } from './played-reporter';
 
 export interface PlayerOutput {
   play(program: BreakProgram): void;
@@ -11,42 +13,46 @@ export interface Announcer {
   announce(title: string, body: string): void;
 }
 
-export interface PlayedLedger {
-  record(requestId: string): void;
-}
-
-export interface RingOptions {
-  rehearsal: boolean;
-}
+type Context = Omit<BreakRequest, 'label' | 'message' | 'stopAfterMs'>;
 
 export class BreakCoordinator {
-  private countsAsPlayed = false;
+  private session: BreakOccurrence | null = null;
 
   constructor(
     private readonly composer: BreakProgramComposer,
-    private readonly settings: () => Settings,
-    private readonly queue: () => readonly SongRequest[],
+    private readonly context: () => Context,
+    private readonly now: () => Date,
     private readonly player: PlayerOutput,
     private readonly announcer: Announcer,
-    private readonly ledger: PlayedLedger,
+    private readonly reporter: PlayedReporter,
   ) {}
 
-  async ring(schedule: BreakSchedule, { rehearsal }: RingOptions): Promise<void> {
-    const { program, warnings } = await this.composer.compose(schedule, this.queue(), this.settings());
-    this.countsAsPlayed = !rehearsal;
-    this.player.play(program);
-    this.announcer.announce(rehearsal ? `Rung thử: ${schedule.label}` : schedule.label, `Chuông ${schedule.time}`);
-    for (const warning of warnings) {
-      this.player.warn(warning);
-      this.announcer.announce('Chuông Ra Chơi', warning);
-    }
+  async ring(due: BreakOccurrence): Promise<void> {
+    this.session = due;
+    await this.play(due.schedule.label, due.schedule.message, due.endsAt.getTime() - this.now().getTime());
+    this.announcer.announce(due.schedule.label, `Break until ${due.endsAt.toTimeString().slice(0, 5)}`);
+  }
+
+  async rehearse(label: string, message: string): Promise<void> {
+    this.session = null;
+    await this.play(`Test: ${label}`, message, 60_000);
   }
 
   songStarted(requestId: string): void {
-    if (this.countsAsPlayed) this.ledger.record(requestId);
+    if (!this.session) return;
+    this.reporter.record({ requestId, scheduleId: this.session.schedule.id, startsOn: this.session.startsOn });
   }
 
   stop(): void {
     this.player.stop();
+  }
+
+  private async play(label: string, message: string, stopAfterMs: number | null): Promise<void> {
+    const { program, warnings } = await this.composer.compose({ ...this.context(), label, message, stopAfterMs });
+    this.player.play(program);
+    for (const warning of warnings) {
+      this.player.warn(warning);
+      this.announcer.announce('Break Bell', warning);
+    }
   }
 }

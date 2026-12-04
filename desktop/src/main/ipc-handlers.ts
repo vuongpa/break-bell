@@ -1,13 +1,15 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron';
 import { Channel } from '../shared/channels';
-import type { PlayerState, Settings, StatusView } from '../shared/contract';
+import type { LocalPreferences, PlayerState, StatusView } from '../shared/contract';
 
 const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac', 'opus', 'webm'];
 
-export interface BellController {
-  settings(): Settings;
-  saveSettings(value: unknown): Promise<Settings>;
+export interface PlayerController {
   status(): StatusView;
+  pair(serverUrl: string, code: string): Promise<StatusView>;
+  unpair(): StatusView;
+  preferences(): LocalPreferences;
+  savePreferences(value: LocalPreferences): LocalPreferences;
   syncNow(): Promise<StatusView>;
   rehearse(): Promise<void>;
   stop(): void;
@@ -15,10 +17,12 @@ export interface BellController {
   songStarted(requestId: string): void;
 }
 
-export function registerIpcHandlers(controller: BellController): void {
-  ipcMain.handle(Channel.LoadSettings, () => controller.settings());
-  ipcMain.handle(Channel.SaveSettings, (_event, value: unknown) => controller.saveSettings(value));
+export function registerIpcHandlers(controller: PlayerController): void {
   ipcMain.handle(Channel.Status, () => controller.status());
+  ipcMain.handle(Channel.Pair, (_event, serverUrl: string, code: string) => controller.pair(String(serverUrl), String(code)));
+  ipcMain.handle(Channel.Unpair, () => controller.unpair());
+  ipcMain.handle(Channel.Preferences, () => controller.preferences());
+  ipcMain.handle(Channel.SavePreferences, (_event, value: LocalPreferences) => controller.savePreferences(value));
   ipcMain.handle(Channel.SyncNow, () => controller.syncNow());
   ipcMain.handle(Channel.Rehearse, () => controller.rehearse());
   ipcMain.handle(Channel.Stop, () => controller.stop());
@@ -26,9 +30,9 @@ export function registerIpcHandlers(controller: BellController): void {
   ipcMain.handle(Channel.PickBell, async (event) => {
     const owner = BrowserWindow.fromWebContents(event.sender);
     const options: Electron.OpenDialogOptions = {
-      title: 'Chọn âm thanh chuông',
+      title: 'Choose a bell sound',
       properties: ['openFile'],
-      filters: [{ name: 'Âm thanh', extensions: AUDIO_EXTENSIONS }],
+      filters: [{ name: 'Audio', extensions: AUDIO_EXTENSIONS }],
     };
     const result = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
     return result.canceled ? null : (result.filePaths[0] ?? null);

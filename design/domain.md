@@ -1,74 +1,58 @@
-# Mô hình nghiệp vụ: Chuông Ra Chơi
+# Mô hình nghiệp vụ: Break Bell (chuông giải lao công ty)
 
-Nguồn khái niệm: hệ thống chuông và phát thanh trường học (bell scheduler, PA/mass notification như InformaCast, Bogen), và hệ thống nhận yêu cầu bài hát (jukebox, request line của đài phát thanh, Spotify Jam). Chưa đối chiếu app hiện có.
+Nguồn khái niệm: hệ thống chuông và phát thanh nội bộ (bell scheduler, PA/mass notification như InformaCast), và hệ thống nhận yêu cầu bài hát (jukebox văn phòng, request line, Spotify Jam). Chưa đối chiếu app hiện có.
 
 ## Thực thể
 
 | Thực thể | Định nghĩa |
 |---|---|
-| **Lịch chuông** (bell schedule) | Bộ giờ chuông áp cho một loại ngày. Trường thường có nhiều bộ: ngày thường, ngày thi, ngày rút gọn. |
-| **Mốc chuông** (bell event) | Một giờ trong lịch: giờ, tên (Ra chơi sáng), ngày trong tuần, lời nhắn, thời lượng nhạc. |
-| **Ngày ngoại lệ** (calendar exception) | Ngày nghỉ lễ, nghỉ hè, ngày thi: tắt chuông hoặc dùng lịch khác. Thiếu cái này thì chuông kêu vào ngày nghỉ, lỗi phổ biến nhất của bell system. |
-| **Thông báo** (announcement) | Lời nhắn đọc bằng giọng nói sau chuông. Có thể gắn với mốc hoặc phát tay ngay (thông báo khẩn, gọi học sinh). |
-| **Máy phát** (endpoint) | Máy tính nối loa. Ở đây 3 máy phát giống hệt (một vùng phát duy nhất, "all-call"). |
-| **Yêu cầu bài hát** (song request) | Một lượt order: link bài, tên người order, lời gửi tặng, thời điểm. |
-| **Hàng chờ** (queue) | Danh sách yêu cầu đã được nhận, theo thứ tự phát. Một hàng chờ chung cho mọi máy phát. |
-| **Giờ ra chơi** (break session) | Một lần chuông thực thi: chuông → thông báo → nhạc trong thời lượng cho phép. Là đơn vị ghi nhận "đã phát gì". |
-| **Lịch sử phát** (play log) | Bài nào đã phát ở giờ ra chơi nào, trên máy nào. |
+| **Lịch giải lao** (break schedule) | Các mốc giải lao trong ngày làm việc. Công ty hiện có 2 mốc: 10:00 và 15:00, mỗi mốc 10 phút, thứ 2 – thứ 6. |
+| **Mốc giải lao** (break) | Giờ bắt đầu, độ dài (phút), ngày trong tuần, lời nhắn, bật/tắt. Hết độ dài thì nhạc tắt, mọi người quay lại làm. |
+| **Ngày nghỉ** (holiday) | Lễ, Tết, ngày công ty nghỉ: không rung. Thiếu cái này thì loa kêu trong văn phòng trống hoặc vào ngày làm bù sai giờ. |
+| **Lời nhắn** (announcement) | Câu đọc bằng giọng nói sau chuông ("Giải lao 10 phút, mọi người đứng dậy vận động nhé"). Tạo sẵn trước giờ rung. |
+| **Máy phát** (player) | Máy tính nối loa. 3 máy phát giống hệt nhau (một vùng phát, all-call). |
+| **Yêu cầu bài hát** (request) | Một lượt order của nhân viên: link YouTube, tên, lời gửi (tuỳ chọn). |
+| **Hàng chờ** (queue) | Yêu cầu đã nhận, theo thứ tự phát, chung cho cả 3 máy. |
+| **Lượt giải lao** (break session) | Một lần mốc thực thi trong một ngày cụ thể: chuông → lời nhắn → nhạc tới hết độ dài. Đơn vị ghi "đã phát gì". |
+| **Lịch sử phát** (play log) | Bài nào phát ở lượt giải lao nào. |
 
-## Vòng đời yêu cầu bài hát
-
+## Vòng đời yêu cầu
 ```
-Đã gửi ──(tự duyệt hoặc admin duyệt)──> Trong hàng chờ ──(giờ ra chơi bắt đầu phát)──> Đang phát ──> Đã phát
-   │                                         │                                            │
-   └─(admin từ chối/link hỏng)──> Bị từ chối  └─(admin gỡ)──> Bị gỡ                        └─(lỗi phát)──> Lỗi, quay lại hàng chờ hoặc bỏ
+Submitted ──(auto, hoặc admin duyệt nếu bật duyệt)──> Queued ──(lượt giải lao bắt đầu bài)──> Playing ──> Played
+    └─(admin từ chối)──> Rejected        └─(admin gỡ)──> Removed                └─(lỗi phát)──> Skipped
 ```
-- Chưa phát kịp khi hết giờ ra chơi → giữ nguyên trong hàng chờ cho giờ sau.
-- 3 máy phát cùng một giờ ra chơi: một yêu cầu tính là "đã phát" một lần, không phải ba.
+- Hết giờ giải lao mà chưa tới lượt: ở lại hàng chờ cho lượt sau.
+- 3 máy cùng phát một bài: tính "đã phát" một lần.
 
 ## Vòng đời máy phát
+Waiting to pair → Online (heartbeat đều) → Offline (quá 2 phút không heartbeat; vẫn rung theo lịch đã lưu) → Removed.
 
-Chưa ghép → Trực tuyến (heartbeat đều) → Mất kết nối (quá N phút không heartbeat, vẫn rung theo lịch đã lưu) → Gỡ.
+## Quy tắc
+1. Rung đúng giờ kể cả khi mất mạng: máy giữ bản lịch gần nhất.
+2. 3 loa lệch giờ nhau là nghe ra ngay → đo lệch giờ từng máy so với server, máy tự bù.
+3. Nhạc tắt khi hết giờ giải lao (fade), không lấn giờ làm.
+4. Ngày nghỉ không rung.
+5. Lời nhắn tạo giọng trước, không tạo lúc rung.
+6. Chặn bài trùng, giới hạn tốc độ order mỗi người, admin gỡ được; tuỳ chọn bật duyệt trước.
 
-## Quy tắc nghiệp vụ
-
-1. Chuông phải kêu đúng giờ kể cả khi mất mạng: máy phát giữ bản lịch gần nhất.
-2. Đồng hồ các máy phát lệch nhau thì 3 loa kêu lệch nhau, nghe rất rõ. Cần biết độ lệch giờ của từng máy.
-3. Nhạc chỉ chiếm phần thời lượng ra chơi, phải tắt trước chuông vào lớp.
-4. Nội dung trong trường học phải phù hợp: chặn bài trùng, giới hạn số lượt order mỗi người, có quyền gỡ; tuỳ trường bật chế độ duyệt trước.
-5. Ngày nghỉ không rung.
-6. Thông báo đọc bằng giọng nói tạo trước, không tạo lúc chuông kêu (TTS chậm, mạng chập chờn).
-
-## Vai trò và câu hỏi họ mang theo
-
+## Vai trò
 | Vai trò | Thiết bị | Câu hỏi |
 |---|---|---|
-| Học sinh, giáo viên (người order) | Điện thoại, vài lần một tuần | Bài mình order chưa? Bao giờ tới lượt? Giờ ra chơi tới là mấy giờ? |
-| Admin (giáo vụ, tổng phụ trách đội) | Laptop, hằng ngày lúc đầu, sau đó ít | Mai có rung đúng không? Hàng chờ có bài nào không ổn? Cả 3 máy có đang sống không? |
-| Người trực máy (bảo vệ, giáo viên cạnh máy) | Màn hình máy phát, chỉ khi có sự cố | Máy có đang chạy không, chuông tới là mấy giờ? Tắt nhạc ngay thế nào? |
-
-## Quy trình đầu cuối
-
-1. Admin dựng lịch chuông, lời nhắn, ngày nghỉ; ghép 3 máy phát bằng mã.
-2. Người order dán link, thấy vị trí trong hàng chờ.
-3. Tới giờ: cả 3 máy rung, đọc thông báo, phát nhạc từ đầu hàng chờ tới hết thời lượng.
-4. Bài đã phát rời hàng chờ, vào lịch sử. Bài chưa kịp giữ lại.
-5. Admin xem lịch sử, máy nào lỗi.
+| Nhân viên (order) | Điện thoại hoặc laptop, vài lần/tuần | Bài mình được nhận chưa, phát ở lượt nào? Mấy giờ giải lao? |
+| Admin (HR/office) | Laptop | Hôm nay có rung đúng không? 3 máy sống không? Hàng chờ có bài không hợp? |
+| Người ngồi cạnh máy | Màn hình máy phát | Máy có chạy không, chuông tới mấy giờ, tắt nhạc ở đâu? |
 
 ## Chỉ số
-
-- Tỉ lệ chuông kêu đúng giờ (số lần rung đúng/ số mốc cần rung), theo từng máy.
-- Độ lệch giờ giữa các máy (giây).
-- Số bài order/ tuần, thời gian chờ trung bình tới lúc phát, số bài phát mỗi giờ ra chơi.
+- Tỉ lệ rung đúng giờ theo máy; độ lệch giờ giữa các máy (giây).
+- Số bài order/tuần, thời gian chờ tới lúc phát, số bài phát mỗi lượt (≈ 2–3 với 10 phút).
 - Tỉ lệ bài lỗi không phát được.
 
 ## Màn hình suy ra
-
-| Màn | Trả lời câu hỏi |
+| Màn | Câu hỏi |
 |---|---|
-| Order (mobile, công khai) | Giờ ra chơi tới là mấy giờ, bài mình đứng thứ mấy |
-| Admin · Hôm nay | Hôm nay/mai rung những giờ nào, cả 3 máy sống không, hàng chờ có gì cần gỡ |
-| Admin · Lịch chuông | Sửa mốc chuông, lời nhắn, nghe thử; ngày nghỉ |
-| Admin · Hàng chờ & lịch sử | Gỡ, sắp lại, xem đã phát gì |
-| Admin · Máy phát | Ghép máy, trạng thái, lệch giờ, đổi âm lượng |
-| Máy phát (Electron) | Chuông tới, đang phát gì, dừng ngay, máy có kết nối không |
+| Request (công khai, mobile + desktop) | Giải lao tới lúc mấy giờ, bài mình phát lượt nào |
+| Admin · Today | Hôm nay rung những mốc nào, 3 máy sống không, hàng chờ có gì cần gỡ |
+| Admin · Queue | Gỡ, sắp lại, duyệt, xem đã phát |
+| Admin · Breaks | Mốc giải lao, lời nhắn, nghe thử, ngày nghỉ |
+| Admin · Players | Ghép máy, trạng thái, lệch giờ, âm lượng |
+| Player app (Electron) | Chuông tới, đang phát, dừng, kết nối |

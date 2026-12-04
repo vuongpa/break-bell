@@ -39,27 +39,27 @@ class Schedule:
     weekdays: list[int]
     enabled: bool
     message: str
-    music_minutes: int
+    duration_minutes: int
 
     @classmethod
     def parse(cls, raw: dict, schedule_id: str | None = None) -> Schedule:
         time = raw.get("time")
         if not isinstance(time, str) or not TIME_PATTERN.match(time):
-            raise ValidationError("Giờ chuông phải có dạng HH:MM")
+            raise ValidationError("Time must look like HH:MM")
         weekdays = sorted({int(d) for d in raw.get("weekdays") or [] if str(d).isdigit() and 0 <= int(d) <= 6})
         try:
-            minutes = min(240, max(0, round(float(raw.get("music_minutes", 15)))))
+            minutes = min(240, max(0, round(float(raw.get("duration_minutes", 10)))))
         except (TypeError, ValueError):
-            minutes = 15
+            minutes = 10
         message = raw.get("message") if isinstance(raw.get("message"), str) else ""
         return cls(
             id=schedule_id or new_id(),
-            label=clean(raw.get("label"), 60) or "Ra chơi",
+            label=clean(raw.get("label"), 60) or "Break",
             time=time,
             weekdays=weekdays,
             enabled=raw.get("enabled", True) is not False,
             message=message.strip()[:MAX_MESSAGE],
-            music_minutes=minutes,
+            duration_minutes=minutes,
         )
 
     @property
@@ -81,8 +81,8 @@ class Holiday:
         try:
             day = date.fromisoformat(str(raw.get("day")))
         except ValueError as error:
-            raise ValidationError("Ngày nghỉ phải có dạng YYYY-MM-DD") from error
-        return cls(day=day.isoformat(), label=clean(raw.get("label"), 60) or "Nghỉ")
+            raise ValidationError("Holiday date must look like YYYY-MM-DD") from error
+        return cls(day=day.isoformat(), label=clean(raw.get("label"), 60) or "Day off")
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -157,7 +157,7 @@ class Settings:
         try:
             ZoneInfo(str(timezone))
         except Exception as error:
-            raise ValidationError("Múi giờ không hợp lệ") from error
+            raise ValidationError("Unknown time zone") from error
         return cls(
             volume=min(1.0, max(0.0, float(volume))),
             require_approval=bool(raw.get("require_approval", current.require_approval)),
@@ -192,7 +192,7 @@ def parse_video_id(link: str) -> str:
             match = re.match(r"^/(?:shorts|embed|live|v)/([^/?]+)", url.path)
             candidate = match.group(1) if match else None
     if not candidate or not VIDEO_ID_PATTERN.match(candidate):
-        raise ValidationError("Link YouTube không hợp lệ")
+        raise ValidationError("That doesn't look like a YouTube link")
     return candidate
 
 
@@ -217,6 +217,20 @@ def next_break(schedules: list[Schedule], holidays: list[Holiday], now: datetime
     return None
 
 
+def current_break(schedules: list[Schedule], holidays: list[Holiday], now: datetime, timezone: str) -> NextBreak | None:
+    zone = ZoneInfo(timezone)
+    local = now.astimezone(zone)
+    closed = {h.day for h in holidays}
+    for schedule in schedules:
+        if not rings_on(schedule, local.date(), closed) or not schedule.duration_minutes:
+            continue
+        hours, minutes = schedule.time.split(":")
+        starts = datetime(local.year, local.month, local.day, int(hours), int(minutes), tzinfo=zone)
+        if starts <= local < starts + timedelta(minutes=schedule.duration_minutes):
+            return NextBreak(schedule, starts)
+    return None
+
+
 def upcoming_breaks(schedules: list[Schedule], holidays: list[Holiday], now: datetime, timezone: str, limit: int) -> list[NextBreak]:
     found: list[NextBreak] = []
     cursor = now
@@ -230,20 +244,28 @@ def upcoming_breaks(schedules: list[Schedule], holidays: list[Holiday], now: dat
 
 
 SONG_ESTIMATE_MINUTES = 4
+INTRO_SECONDS = 30
 
 
 def estimate_slots(queue: list[SongRequest], breaks: list[NextBreak]) -> dict[str, NextBreak]:
     slots: dict[str, NextBreak] = {}
     waiting = [r for r in queue if r.status == "queued"]
     for upcoming in breaks:
-        minutes = upcoming.schedule.music_minutes
-        capacity = len(waiting) if minutes == 0 else max(1, minutes // SONG_ESTIMATE_MINUTES)
+        seconds = upcoming.schedule.duration_minutes * 60 - INTRO_SECONDS
+        capacity = len(waiting) if upcoming.schedule.duration_minutes == 0 else max(1, seconds // (SONG_ESTIMATE_MINUTES * 60))
         for request in waiting[:capacity]:
             slots[request.id] = upcoming
         waiting = waiting[capacity:]
         if not waiting:
             break
     return slots
+
+
+def starter_breaks() -> list[Schedule]:
+    return [
+        Schedule.parse({"time": "10:00", "label": "Morning break", "weekdays": [1, 2, 3, 4, 5], "duration_minutes": 10}, "morning"),
+        Schedule.parse({"time": "15:00", "label": "Afternoon break", "weekdays": [1, 2, 3, 4, 5], "duration_minutes": 10}, "afternoon"),
+    ]
 
 
 def break_id(schedule_id: str, starts_on: date) -> str:

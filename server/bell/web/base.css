@@ -1,0 +1,274 @@
+@import url('/fonts.css');
+
+:root {
+  --paper: #fbfaf6;
+  --sheet: #ffffff;
+  --ink: #1f2633;
+  --muted: #6f695e;
+  --rule: #e7e1d6;
+  --ruled-line: #e7ecf3;
+  --pen: #2347a8;
+  --pen-soft: #e8edf9;
+  --ok: #2e7d4f;
+  --warn: #a86400;
+  --bad: #b3261e;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --r1: 10px;
+  --r2: 14px;
+  --serif: 'Lora', Georgia, serif;
+  --sans: 'Be Vietnam Pro', system-ui, sans-serif;
+  --hand: 'Patrick Hand', 'Comic Sans MS', cursive;
+  color: var(--ink);
+  background: var(--paper);
+  font: 400 16px/1.45 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--pen);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.field {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.field > span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.input,
+.textarea,
+.select {
+  width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: var(--r1);
+  background: var(--sheet);
+  padding: 10px 12px;
+}
+
+.textarea {
+  resize: vertical;
+}
+
+.hand {
+  font-family: var(--hand);
+  color: var(--pen);
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.button {
+  border: 0;
+  border-radius: var(--r1);
+  background: var(--pen);
+  color: #fff;
+  font-weight: 700;
+  padding: 11px 18px;
+}
+
+.button.quiet {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  font-weight: 600;
+}
+
+.button.danger {
+  background: transparent;
+  color: var(--bad);
+  padding-left: 0;
+  padding-right: 0;
+  font-weight: 600;
+}
+
+.icon-button {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--pen-soft);
+  color: var(--ink);
+}
+
+.note {
+  font-size: 14px;
+}
+
+.note.ok {
+  color: var(--ok);
+}
+
+.note.sent {
+  font: 700 18px/1.35 var(--serif);
+}
+
+.note.pen {
+  color: var(--pen);
+}
+
+.note.bad {
+  color: var(--bad);
+}
+
+.note.warn {
+  color: var(--warn);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12px;
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+
+.dot.ok {
+  background: var(--ok);
+}
+
+.dot.warn {
+  background: var(--warn);
+}
+
+.dot.bad {
+  background: var(--bad);
+}
+
+.thumb {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r1);
+  object-fit: cover;
+  background: var(--rule);
+  flex: none;
+}
+
+.song {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: var(--s3);
+  align-items: start;
+}
+
+.song-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.song-title {
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.song-title:hover {
+  text-decoration: underline;
+}
+
+.song-by {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.song .hand {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+
+.song.mine .thumb {
+  outline: 3px solid var(--pen);
+  outline-offset: 2px;
+}
+
+.song.mine .song-by {
+  color: var(--pen);
+  font-weight: 600;
+}
+
+.slot-title {
+  font: 700 16px var(--serif);
+  color: var(--muted);
+}
+
+.slot-title.first {
+  color: var(--pen);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s4);
+}

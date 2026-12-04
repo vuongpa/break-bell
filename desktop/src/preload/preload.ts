@@ -3,11 +3,13 @@ import { Channel } from '../shared/channels';
 import type { BellApi, BreakProgram, StatusView } from '../shared/contract';
 
 const api: BellApi = {
-  loadSettings: () => ipcRenderer.invoke(Channel.LoadSettings),
-  saveSettings: (settings) => ipcRenderer.invoke(Channel.SaveSettings, settings),
   status: () => ipcRenderer.invoke(Channel.Status),
-  syncNow: () => ipcRenderer.invoke(Channel.SyncNow),
+  pair: (serverUrl, code) => ipcRenderer.invoke(Channel.Pair, serverUrl, code),
+  unpair: () => ipcRenderer.invoke(Channel.Unpair),
+  preferences: () => ipcRenderer.invoke(Channel.Preferences),
+  savePreferences: (preferences) => ipcRenderer.invoke(Channel.SavePreferences, preferences),
   pickBellFile: () => ipcRenderer.invoke(Channel.PickBell),
+  syncNow: () => ipcRenderer.invoke(Channel.SyncNow),
   rehearse: () => ipcRenderer.invoke(Channel.Rehearse),
   stop: () => ipcRenderer.invoke(Channel.Stop),
   reportPlayer: (state) => ipcRenderer.send(Channel.PlayerState, state),

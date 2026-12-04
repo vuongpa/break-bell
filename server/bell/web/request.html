@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fbfaf6" />
+    <title>Break Bell · Send a song</title>
+    <link rel="stylesheet" href="/base.css" />
+    <link rel="stylesheet" href="/request.css" />
+    <script type="module" src="/request.js"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="ruled" data-testid="next-break">
+        <p class="date" id="today"></p>
+        <h1 class="headline" id="headline">Loading…</h1>
+        <p class="sub" id="sub"></p>
+      </header>
+
+      <form class="sheet" id="request-form" data-testid="request-form" novalidate>
+        <label class="field">
+          <span>YouTube link</span>
+          <input class="input" name="link" type="url" inputmode="url" autocomplete="off" required placeholder="https://youtu.be/…" data-testid="request-link" />
+        </label>
+        <label class="field">
+          <span>Your name</span>
+          <input class="input" name="requester" maxlength="40" autocomplete="name" required placeholder="Who's sending this?" data-testid="request-name" />
+        </label>
+        <label class="field">
+          <span>A note for the office <em>optional</em></span>
+          <textarea class="textarea hand" name="dedication" rows="2" maxlength="120" placeholder="For the dev team, ship it!" data-testid="request-note"></textarea>
+        </label>
+        <button class="button" id="send" data-testid="request-send">Send song</button>
+        <p class="note" id="result" role="status" data-testid="request-result"></p>
+      </form>
+
+      <section class="queue">
+        <h2 class="section-title">Up next <span class="muted" id="queue-count"></span></h2>
+        <div id="queue" data-testid="queue"></div>
+      </section>
+
+      <section class="recent" id="recent-section" hidden>
+        <h2 class="section-title">Just played</h2>
+        <ol class="list" id="recent"></ol>
+      </section>
+    </div>
+  </body>
+</html>

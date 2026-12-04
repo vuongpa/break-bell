@@ -1,8 +1,8 @@
 {
-  "name": "school-bell",
-  "productName": "Chuông Ra Chơi",
+  "name": "break-bell",
+  "productName": "Break Bell",
   "version": "1.0.0",
-  "description": "Chuông ra chơi tự động: chuông, lời nhắn đọc bằng giọng nói, rồi phát nhạc",
+  "description": "Rings the office break bell, reads the announcement and plays the songs colleagues sent",
   "main": "dist/main/main.js",
   "license": "UNLICENSED",
   "scripts": {
@@ -14,7 +14,7 @@
     "dist:linux": "npm run build && electron-builder --linux"
   },
   "build": {
-    "appId": "vn.school-bell.app",
+    "appId": "vn.break-bell.app",
     "files": [
       "dist/**/*",
       "!dist/test/**",
@@ -24,7 +24,7 @@
       "target": [
         "dmg"
       ],
-      "category": "public.app-category.education"
+      "category": "public.app-category.productivity"
     },
     "win": {
       "target": [
@@ -36,8 +36,8 @@
         "AppImage",
         "deb"
       ],
-      "category": "Education",
-      "maintainer": "school-bell"
+      "category": "Utility",
+      "maintainer": "Break Bell"
     },
     "directories": {
       "output": "release"
@@ -48,5 +48,9 @@
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "typescript": "^5.9.3"
-  }
+  },
+  "author": {
+    "name": "Break Bell"
+  },
+  "homepage": "https://break-bell.vercel.app"
 }

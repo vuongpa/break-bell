@@ -4,7 +4,7 @@ import fakeredis
 import pytest
 from fastapi.testclient import TestClient
 
-from bell import api, data_service
+from bell import api, data_service, services
 from bell.data_service import BellDataService
 from bell.domain import Holiday, Schedule, SongRequest, estimate_slots, next_break, parse_video_id
 from bell.gateways import VideoInfo
@@ -44,7 +44,7 @@ def pair_device(client, name):
 
 def test_three_devices_share_one_queue_and_each_song_is_played_once(client):
     login(client)
-    client.put("/api/admin/schedules/new", json={"time": "09:30", "weekdays": [1, 2, 3, 4, 5], "message": "Ra chơi"})
+    client.put("/api/admin/schedules/new", json={"time": "09:30", "weekdays": [1, 2, 3, 4, 5], "message": "Break"})
     assert order(client, "aaaaaaaaaaa").status_code == 201
     assert order(client, "bbbbbbbbbbb", "Minh 8B").status_code == 201
 
@@ -94,7 +94,7 @@ def test_admin_routes_need_login_and_devices_need_token(client):
 def test_orders_reject_duplicates_and_floods(client):
     assert order(client, "aaaaaaaaaaa").status_code == 201
     duplicate = order(client, "aaaaaaaaaaa", ip="2.2.2.2")
-    assert duplicate.status_code == 400 and "đã có" in duplicate.json()["detail"]
+    assert duplicate.status_code == 400 and "already in the queue" in duplicate.json()["detail"]
     for i in range(4):
         assert order(client, f"cccccccccc{i}").status_code == 201
     assert order(client, "ddddddddddd").status_code == 400
@@ -127,9 +127,34 @@ def test_next_break_skips_holidays_and_weekends():
 
 
 def test_estimate_slots_spreads_queue_over_breaks():
-    schedule = Schedule.parse({"time": "09:30", "weekdays": [1, 2, 3, 4, 5], "music_minutes": 8})
+    schedule = Schedule.parse({"time": "09:30", "weekdays": [1, 2, 3, 4, 5], "duration_minutes": 10})
     now = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
     breaks = [next_break([schedule], [], now, "Asia/Ho_Chi_Minh"), next_break([schedule], [], now + timedelta(days=1), "Asia/Ho_Chi_Minh")]
     queue = [SongRequest(str(i), "aaaaaaaaaaa", "t", "", "x", "", "") for i in range(3)]
     slots = estimate_slots(queue, breaks)
     assert [slots[str(i)].starts_at.day for i in range(3)] == [7, 7, 8]
+
+
+def test_new_install_starts_with_the_company_breaks():
+    store = BellDataService(fakeredis.FakeRedis(decode_responses=True, server=fakeredis.FakeServer()))
+    store.seed_defaults()
+    store.delete_schedule("afternoon")
+    store.seed_defaults()
+    assert [(s.time, s.duration_minutes) for s in store.schedules()] == [("10:00", 10)]
+    friday_morning = datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc)
+    upcoming = next_break(store.schedules(), [], friday_morning, "Asia/Ho_Chi_Minh")
+    assert upcoming.starts_at.strftime("%H:%M") == "10:00"
+
+
+def test_board_shows_the_break_in_progress(client, monkeypatch):
+    during = datetime(2026, 12, 4, 8, 4, tzinfo=timezone.utc)
+    monkeypatch.setattr(api, "utcnow", lambda: during)
+    monkeypatch.setattr(services, "utcnow", lambda: during)
+    login(client)
+    headers = pair_device(client, "Player 1")
+    client.post("/api/device/heartbeat", json={"now_playing": "Alan Walker - Faded"}, headers=headers)
+    client.put("/api/admin/schedules/afternoon", json={"time": "15:00", "weekdays": [5], "duration_minutes": 10})
+    board = client.get("/api/board").json()
+    assert board["on_now"]["schedule"]["time"] == "15:00"
+    assert board["on_now"]["now_playing"] == "Alan Walker - Faded"
+    assert board["next_break"]["starts_at"].startswith("2026-12-11T15:00")

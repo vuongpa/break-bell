@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
 import httpx
@@ -23,11 +22,11 @@ class YouTubeOEmbedGateway:
                 params={"format": "json", "url": f"https://www.youtube.com/watch?v={video_id}"},
             )
         if response.status_code in (401, 403):
-            raise ValidationError("Video này không cho phát nhúng, chọn bản khác nhé")
+            raise ValidationError("This video can't be played outside YouTube. Try another upload")
         if response.status_code != 200:
-            raise ValidationError("Không tìm thấy video này trên YouTube")
+            raise ValidationError("Couldn't find that video on YouTube")
         body = response.json()
-        return VideoInfo(title=body.get("title") or "Không rõ tên", channel=body.get("author_name") or "")
+        return VideoInfo(title=body.get("title") or "Untitled", channel=body.get("author_name") or "")
 
 
 class SpeechUnavailable(RuntimeError):
@@ -42,7 +41,7 @@ class TextToSpeechGateway:
 
     async def synthesize(self, text: str) -> bytes:
         if not self.base_url or not self.api_key:
-            raise SpeechUnavailable("Máy chủ giọng nói chưa được cấu hình")
+            raise SpeechUnavailable("The voice server isn't configured")
         try:
             async with httpx.AsyncClient(timeout=180) as client:
                 response = await client.post(
@@ -51,11 +50,8 @@ class TextToSpeechGateway:
                     json={"input": text, "voice": self.voice, "response_format": "mp3"},
                 )
         except httpx.HTTPError as error:
-            raise SpeechUnavailable(f"Không kết nối được máy chủ giọng nói: {error}") from error
+            raise SpeechUnavailable(f"Couldn't reach the voice server: {error}") from error
         if response.status_code != 200:
-            raise SpeechUnavailable(f"Máy chủ giọng nói báo lỗi {response.status_code}")
+            raise SpeechUnavailable(f"The voice server returned {response.status_code}")
         return response.content
 
-
-async def stream_bytes(data: bytes) -> AsyncIterator[bytes]:
-    yield data

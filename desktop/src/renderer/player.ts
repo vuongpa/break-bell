@@ -2,6 +2,13 @@ import type { BreakProgram, PlayerState, Track } from '../shared/contract.js';
 
 const FADE_MS = 4000;
 const EMBED_START_TIMEOUT_MS = 30_000;
+const YOUTUBE_ERRORS: Record<number, string> = {
+  2: 'the link is broken',
+  5: 'YouTube couldn\'t play it',
+  100: 'the video was removed or made private',
+  101: 'the owner doesn\'t allow it outside YouTube',
+  150: 'the owner doesn\'t allow it outside YouTube',
+};
 
 interface PlaybackEvents {
   started(): void;
@@ -22,7 +29,7 @@ class AudioPlayback implements TrackPlayback {
   constructor() {
     this.audio.addEventListener('playing', () => this.events?.started());
     this.audio.addEventListener('ended', () => this.events?.ended());
-    this.audio.addEventListener('error', () => this.events?.failed('không mở được file âm thanh'));
+    this.audio.addEventListener('error', () => this.events?.failed("couldn't open the audio file"));
   }
 
   start(track: Track, volume: number, events: PlaybackEvents): void {
@@ -54,13 +61,13 @@ class EmbedPlayback implements TrackPlayback {
     window.addEventListener('message', (event) => {
       const data = event.data as { source?: string; type?: string; detail?: number };
       if (!this.frame || event.source !== this.frame.contentWindow || event.origin !== this.origin) return;
-      if (data?.source !== 'school-bell-player') return;
+      if (data?.source !== 'break-bell-player') return;
       if (data.type === 'playing') {
         this.clearStartTimer();
         this.events?.started();
       }
       if (data.type === 'ended') this.events?.ended();
-      if (data.type === 'error') this.events?.failed(`YouTube không phát được (mã ${data.detail ?? '?'})`);
+      if (data.type === 'error') this.events?.failed(YOUTUBE_ERRORS[data.detail ?? 0] ?? 'YouTube couldn\'t play it');
     });
   }
 
@@ -73,7 +80,7 @@ class EmbedPlayback implements TrackPlayback {
     this.frame.src = track.url;
     this.frame.title = track.title;
     this.host.replaceChildren(this.frame);
-    this.startTimer = window.setTimeout(() => this.events?.failed('quá lâu không phát được'), EMBED_START_TIMEOUT_MS);
+    this.startTimer = window.setTimeout(() => this.events?.failed('it took too long to start'), EMBED_START_TIMEOUT_MS);
   }
 
   setVolume(volume: number): void {
@@ -119,6 +126,7 @@ export class SequentialPlayer {
     this.halt();
     this.program = program;
     this.queue = [...program.tracks];
+    this.armStop(program.stopAfterMs);
     this.startCurrent();
   }
 
@@ -134,7 +142,6 @@ export class SequentialPlayer {
       this.stop();
       return;
     }
-    if (track.kind === 'song') this.armMusicLimit(this.program.musicMinutes);
     this.active = track.kind === 'song' ? this.embed : this.audio;
     this.active.start(track, this.program.volume, {
       started: () => {
@@ -142,7 +149,7 @@ export class SequentialPlayer {
       },
       ended: () => this.advance(),
       failed: (reason) => {
-        this.observer.trackFailed(`Bỏ qua "${track.title}": ${reason}`);
+        this.observer.trackFailed(`Skipped “${track.title}”: ${reason}`);
         this.advance();
       },
     });
@@ -155,9 +162,9 @@ export class SequentialPlayer {
     this.startCurrent();
   }
 
-  private armMusicLimit(minutes: number): void {
-    if (this.musicTimer !== null || minutes <= 0) return;
-    this.musicTimer = window.setTimeout(() => this.fadeOut(), Math.max(0, minutes * 60_000 - FADE_MS));
+  private armStop(afterMs: number | null): void {
+    if (afterMs === null) return;
+    this.musicTimer = window.setTimeout(() => this.fadeOut(), Math.max(0, afterMs - FADE_MS));
   }
 
   private fadeOut(): void {

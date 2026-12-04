@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Break Bell · Admin</title>
+    <link rel="stylesheet" href="/base.css" />
+    <link rel="stylesheet" href="/admin.css" />
+    <script type="module" src="/admin.js"></script>
+  </head>
+  <body>
+    <main class="login" id="login" hidden>
+      <form class="login-card" id="login-form">
+        <h1>Break Bell</h1>
+        <label class="field">
+          <span>Admin password</span>
+          <input class="input" name="password" type="password" autocomplete="current-password" required data-testid="admin-password" />
+        </label>
+        <button class="button" data-testid="admin-login">Sign in</button>
+        <p class="note bad" id="login-error" role="alert"></p>
+      </form>
+    </main>
+
+    <div class="shell" id="shell" hidden>
+      <nav class="sidebar" aria-label="Admin">
+        <p class="brand">Break Bell</p>
+        <a href="#today" data-view="today">Today</a>
+        <a href="#queue" data-view="queue">Queue <span class="count" id="nav-queue"></span></a>
+        <a href="#breaks" data-view="breaks">Breaks</a>
+        <a href="#players" data-view="players">Players <span class="count" id="nav-players"></span></a>
+        <div class="sidebar-foot">
+          <a href="/" target="_blank" rel="noreferrer">Request page ↗</a>
+          <button class="link" id="sign-out">Sign out</button>
+        </div>
+      </nav>
+
+      <section class="view" id="view-today" data-testid="view-today">
+        <header class="view-head">
+          <h1 class="conclusion" id="today-conclusion"></h1>
+          <p class="muted" id="today-sub"></p>
+        </header>
+        <div class="today-grid">
+          <section class="block">
+            <h2>Breaks today</h2>
+            <ol class="timeline" id="today-breaks"></ol>
+          </section>
+          <section class="block">
+            <h2>Players</h2>
+            <ol class="players compact" id="today-players"></ol>
+          </section>
+          <section class="block wide">
+            <div class="block-head">
+              <h2>Up next</h2>
+              <a href="#queue">Whole queue</a>
+            </div>
+            <ol class="list" id="today-queue"></ol>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-queue" data-testid="view-queue" hidden>
+        <header class="view-head">
+          <h1>Queue</h1>
+          <p class="muted" id="queue-sub"></p>
+        </header>
+        <section class="block" id="pending-block" hidden>
+          <h2>Waiting for approval</h2>
+          <ol class="list" id="pending"></ol>
+        </section>
+        <section class="block">
+          <h2>Queued</h2>
+          <ol class="list" id="queue-list" data-testid="admin-queue"></ol>
+        </section>
+        <section class="block">
+          <h2>Played</h2>
+          <div id="history"></div>
+        </section>
+      </section>
+
+      <section class="view split" id="view-breaks" data-testid="view-breaks" hidden>
+        <div class="split-list">
+          <header class="view-head">
+            <h1>Breaks</h1>
+          </header>
+          <ol class="break-list" id="break-list"></ol>
+          <button class="button quiet" id="add-break" data-testid="add-break">Add a break</button>
+          <section class="block">
+            <h2>Days off</h2>
+            <ol class="holidays" id="holidays"></ol>
+            <form class="holiday-form" id="holiday-form">
+              <input class="input" name="day" type="date" required aria-label="Date" data-testid="holiday-date" />
+              <input class="input" name="label" maxlength="60" placeholder="Reason, e.g. Tết" aria-label="Reason" />
+              <button class="button quiet" data-testid="holiday-add">Add</button>
+            </form>
+          </section>
+        </div>
+        <form class="split-detail" id="break-form" data-testid="break-form"></form>
+      </section>
+
+      <section class="view" id="view-players" data-testid="view-players" hidden>
+        <header class="view-head">
+          <h1>Players</h1>
+        </header>
+        <ol class="players" id="players"></ol>
+        <form class="add-player" id="add-player">
+          <input class="input" name="name" maxlength="60" required placeholder="Player name" aria-label="Player name" data-testid="player-name" />
+          <button class="button" data-testid="player-add">Add player</button>
+        </form>
+        <section class="block">
+          <h2>Playback</h2>
+          <form class="settings" id="settings-form">
+            <label class="field">
+              <span>Volume on every player <output id="volume-out"></output></span>
+              <input name="volume" type="range" min="0" max="1" step="0.05" data-testid="settings-volume" />
+            </label>
+            <label class="check">
+              <input name="require_approval" type="checkbox" data-testid="settings-approval" />
+              <span>Approve songs before they join the queue</span>
+            </label>
+            <p class="muted small" id="timezone"></p>
+            <div><button class="button" data-testid="settings-save">Save</button> <span class="note" id="settings-result"></span></div>
+          </form>
+        </section>
+      </section>
+    </div>
+    <div class="toast" id="toast" role="status" hidden></div>
+  </body>
+</html>

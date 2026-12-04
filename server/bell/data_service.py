@@ -7,7 +7,7 @@ from datetime import datetime
 
 import redis
 
-from .domain import Device, Holiday, PlayedSong, Schedule, Settings, SongRequest
+from .domain import Device, Holiday, PlayedSong, Schedule, Settings, SongRequest, starter_breaks
 
 HISTORY_SIZE = 200
 
@@ -21,6 +21,7 @@ KEYS = {
     "queue": "bell:queue",
     "requests": "bell:requests",
     "history": "bell:history",
+    "seeded": "bell:seeded",
 }
 
 
@@ -39,6 +40,11 @@ def _dump(item) -> str:
 class BellDataService:
     def __init__(self, client: redis.Redis) -> None:
         self.redis = client
+
+    def seed_defaults(self) -> None:
+        if self.redis.set(KEYS["seeded"], "1", nx=True):
+            for schedule in starter_breaks():
+                self.redis.hsetnx(KEYS["schedules"], schedule.id, _dump(schedule))
 
     def settings(self) -> Settings:
         return _load(Settings, self.redis.get(KEYS["settings"])) or Settings()
@@ -176,10 +182,11 @@ def bell_data() -> BellDataService:
         if url:
             client = redis.Redis.from_url(url, decode_responses=True)
         elif os.environ.get("VERCEL"):
-            raise RuntimeError("Thiếu REDIS_URL: gắn Upstash Redis vào project Vercel")
+            raise RuntimeError("REDIS_URL is missing: connect Upstash Redis to the Vercel project")
         else:
             import fakeredis
 
             client = fakeredis.FakeRedis(decode_responses=True, server=fakeredis.FakeServer())
         _instance = BellDataService(client)
+        _instance.seed_defaults()
     return _instance

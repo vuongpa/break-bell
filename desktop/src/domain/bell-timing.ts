@@ -1,49 +1,62 @@
-import type { BreakSchedule, StatusView } from '../shared/contract';
+import type { BreakSchedule, Weekday } from '../shared/contract';
 
-type NextBell = NonNullable<StatusView['next']>;
+export interface Timetable {
+  schedules: readonly BreakSchedule[];
+  holidays: readonly string[];
+}
 
-function minuteOfDay(time: string): number {
-  const [hours, minutes] = time.split(':').map(Number);
-  return hours * 60 + minutes;
+export interface BreakOccurrence {
+  schedule: BreakSchedule;
+  startsAt: Date;
+  endsAt: Date;
+  startsOn: string;
 }
 
 function pad(value: number): string {
   return String(value).padStart(2, '0');
 }
 
-export function clockTime(now: Date): string {
-  return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+export function localDate(moment: Date): string {
+  return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
 }
 
-export function minuteKey(now: Date): string {
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${clockTime(now)}`;
+export function clockTime(moment: Date): string {
+  return `${pad(moment.getHours())}:${pad(moment.getMinutes())}`;
 }
 
-export function isDue(schedule: BreakSchedule, now: Date): boolean {
-  return (
-    schedule.enabled &&
-    schedule.weekdays.includes(now.getDay() as BreakSchedule['weekdays'][number]) &&
-    schedule.time === clockTime(now)
-  );
+function occurrence(schedule: BreakSchedule, day: Date): BreakOccurrence {
+  const [hours, minutes] = schedule.time.split(':').map(Number);
+  const startsAt = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes, 0, 0);
+  return {
+    schedule,
+    startsAt,
+    endsAt: new Date(startsAt.getTime() + schedule.durationMinutes * 60_000),
+    startsOn: localDate(startsAt),
+  };
 }
 
-export function nextBell(schedules: readonly BreakSchedule[], now: Date): NextBell | null {
-  const current = now.getHours() * 60 + now.getMinutes();
-  for (let dayOffset = 0; dayOffset <= 7; dayOffset++) {
-    const day = (now.getDay() + dayOffset) % 7;
-    const candidates = schedules
-      .filter((s) => s.enabled && s.weekdays.includes(day as BreakSchedule['weekdays'][number]))
-      .filter((s) => dayOffset > 0 || minuteOfDay(s.time) > current)
-      .sort((a, b) => minuteOfDay(a.time) - minuteOfDay(b.time));
-    if (candidates.length > 0) {
-      const target = new Date(now);
-      target.setDate(now.getDate() + dayOffset);
-      const [hours, minutes] = candidates[0].time.split(':').map(Number);
-      target.setHours(hours, minutes, 0, 0);
-      return { id: candidates[0].id, label: candidates[0].label, at: target.toISOString() };
-    }
+function ringsOn(schedule: BreakSchedule, day: Date, holidays: readonly string[]): boolean {
+  return schedule.enabled && schedule.weekdays.includes(day.getDay() as Weekday) && !holidays.includes(localDate(day));
+}
+
+export function breaksOn(timetable: Timetable, day: Date): BreakOccurrence[] {
+  return timetable.schedules
+    .filter((s) => ringsOn(s, day, timetable.holidays))
+    .map((s) => occurrence(s, day))
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+}
+
+export function nextBreak(timetable: Timetable, now: Date): BreakOccurrence | null {
+  for (let offset = 0; offset <= 14; offset++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    const found = breaksOn(timetable, day).find((b) => b.startsAt > now);
+    if (found) return found;
   }
   return null;
+}
+
+export function breakInProgress(timetable: Timetable, now: Date): BreakOccurrence | null {
+  return breaksOn(timetable, now).find((b) => b.startsAt <= now && now < b.endsAt) ?? null;
 }
 
 export class BellScheduler {
@@ -52,27 +65,27 @@ export class BellScheduler {
   private timer: NodeJS.Timeout | null = null;
 
   constructor(
-    private readonly schedules: () => readonly BreakSchedule[],
-    private readonly onDue: (schedule: BreakSchedule) => void,
+    private readonly timetable: () => Timetable,
+    private readonly onDue: (due: BreakOccurrence) => void,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
   tick(): void {
     const now = this.now();
-    const key = minuteKey(now);
+    const key = `${localDate(now)} ${clockTime(now)}`;
     if (key !== this.firedMinute) {
       this.firedMinute = key;
       this.fired.clear();
     }
-    for (const schedule of this.schedules()) {
-      if (isDue(schedule, now) && !this.fired.has(schedule.id)) {
-        this.fired.add(schedule.id);
-        this.onDue(schedule);
+    for (const due of breaksOn(this.timetable(), now)) {
+      if (clockTime(due.startsAt) === clockTime(now) && !this.fired.has(due.schedule.id)) {
+        this.fired.add(due.schedule.id);
+        this.onDue(due);
       }
     }
   }
 
-  start(intervalMs = 1000): void {
+  start(intervalMs = 500): void {
     this.stop();
     this.tick();
     this.timer = setInterval(() => this.tick(), intervalMs);

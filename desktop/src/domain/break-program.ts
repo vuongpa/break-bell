@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import type { BreakProgram, BreakSchedule, Settings, SongRequest, Track } from '../shared/contract';
+import type { BreakProgram, SongRequest, Track } from '../shared/contract';
 
 export interface SpeechSource {
   audioFor(text: string): Promise<string>;
@@ -8,6 +8,16 @@ export interface SpeechSource {
 export interface ComposedBreak {
   program: BreakProgram;
   warnings: string[];
+}
+
+export interface BreakRequest {
+  label: string;
+  message: string;
+  stopAfterMs: number | null;
+  queue: readonly SongRequest[];
+  volume: number;
+  serverUrl: string;
+  bellFile: string | null;
 }
 
 export function embedUrl(serverUrl: string, videoId: string, volume: number): string {
@@ -21,46 +31,38 @@ export class BreakProgramComposer {
     private readonly fileExists: (path: string) => boolean,
   ) {}
 
-  async compose(schedule: BreakSchedule, queue: readonly SongRequest[], settings: Settings): Promise<ComposedBreak> {
+  async compose(request: BreakRequest): Promise<ComposedBreak> {
     const warnings: string[] = [];
-    const tracks: Track[] = [this.bell(settings, warnings)];
+    const tracks: Track[] = [this.bell(request.bellFile, warnings)];
 
-    if (schedule.message) {
+    if (request.message) {
       try {
-        tracks.push({ kind: 'message', title: 'Lời nhắn', url: pathToFileURL(await this.speech.audioFor(schedule.message)).href });
+        tracks.push({ kind: 'message', title: 'Announcement', url: pathToFileURL(await this.speech.audioFor(request.message)).href });
       } catch (error) {
-        warnings.push(`Không đọc được lời nhắn: ${(error as Error).message}`);
+        warnings.push(`Skipped the announcement: ${(error as Error).message}`);
       }
     }
 
-    if (settings.serverUrl) {
-      for (const song of queue) {
+    if (request.serverUrl) {
+      for (const song of request.queue) {
         tracks.push({
           kind: 'song',
-          title: song.requester ? `${song.title} · ${song.requester}` : song.title,
-          url: embedUrl(settings.serverUrl, song.videoId, settings.volume),
+          title: song.title,
+          url: embedUrl(request.serverUrl, song.videoId, request.volume),
           requestId: song.id,
         });
       }
     }
 
     return {
-      program: {
-        label: schedule.label,
-        tracks,
-        musicMinutes: schedule.musicMinutes,
-        volume: settings.volume,
-        embedOrigin: settings.serverUrl ? new URL(settings.serverUrl).origin : '',
-      },
+      program: { label: request.label, tracks, stopAfterMs: request.stopAfterMs, volume: request.volume },
       warnings,
     };
   }
 
-  private bell(settings: Settings, warnings: string[]): Track {
-    if (settings.bellFile && this.fileExists(settings.bellFile)) {
-      return { kind: 'bell', title: 'Chuông', url: pathToFileURL(settings.bellFile).href };
-    }
-    if (settings.bellFile) warnings.push(`Không tìm thấy file chuông, dùng chuông mặc định: ${settings.bellFile}`);
-    return { kind: 'bell', title: 'Chuông', url: pathToFileURL(this.defaultBell).href };
+  private bell(bellFile: string | null, warnings: string[]): Track {
+    if (bellFile && this.fileExists(bellFile)) return { kind: 'bell', title: 'Bell', url: pathToFileURL(bellFile).href };
+    if (bellFile) warnings.push(`Couldn't find the bell file, using the default bell: ${bellFile}`);
+    return { kind: 'bell', title: 'Bell', url: pathToFileURL(this.defaultBell).href };
   }
 }

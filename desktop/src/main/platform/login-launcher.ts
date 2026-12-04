@@ -21,7 +21,7 @@ class ElectronLoginLauncher implements LoginLauncher {
 }
 
 class XdgLoginLauncher implements LoginLauncher {
-  private readonly entry = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'autostart', 'school-bell.desktop');
+  private readonly entry = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'autostart', 'break-bell.desktop');
 
   apply(enabled: boolean): void {
     if (!enabled) {
@@ -35,7 +35,7 @@ class XdgLoginLauncher implements LoginLauncher {
       [
         '[Desktop Entry]',
         'Type=Application',
-        `Name=${app.getName()}`,
+        `Name=Break Bell`,
         `Exec="${executable}" ${HIDDEN_FLAG}`,
         'X-GNOME-Autostart-enabled=true',
         '',

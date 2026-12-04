@@ -1,7 +1,6 @@
 import type { BellApi, PlayerState, StatusView, SyncState, TrackKind } from '../shared/contract.js';
-import { byId, h } from './dom.js';
+import { byId, fileName, h } from './dom.js';
 import { SequentialPlayer } from './player.js';
-import { SettingsDialog } from './settings-dialog.js';
 
 declare global {
   interface Window {
@@ -9,103 +8,183 @@ declare global {
   }
 }
 
-const KIND_LABEL: Record<TrackKind, string> = { bell: 'Chuông', message: 'Lời nhắn', song: 'Nhạc' };
+const KIND_LABEL: Record<TrackKind, string> = { bell: 'Ringing the bell', message: 'Reading the announcement', song: 'Playing' };
+const MAX_TOASTS = 1;
+const REMOTE_PREFIX = /^Error invoking remote method '[^']+': (Error: )?/;
 
 function toast(message: string): void {
   const item = h('div', { className: 'toast', role: 'status' }, message);
-  byId('toasts').append(item);
-  window.setTimeout(() => item.remove(), 8000);
+  const host = byId('toasts');
+  host.append(item);
+  while (host.childElementCount > MAX_TOASTS) host.firstElementChild?.remove();
+  window.setTimeout(() => item.remove(), 6000);
 }
 
 function clock(iso: string): string {
-  return new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
-function countdown(target: Date, now: Date): string {
-  const minutes = Math.max(0, Math.ceil((target.getTime() - now.getTime()) / 60_000));
-  const days = Math.floor(minutes / 1440);
-  const hours = Math.floor((minutes % 1440) / 60);
-  const rest = minutes % 60;
-  if (days > 0) return `còn ${days} ngày ${hours} giờ`;
-  if (hours > 0) return `còn ${hours} giờ ${rest} phút`;
-  return `còn ${rest} phút`;
+function until(iso: string, offsetMs: number): string {
+  const minutes = Math.max(0, Math.round((Date.parse(iso) - Date.now() - offsetMs) / 60_000));
+  if (minutes < 1) return 'any moment now';
+  if (minutes < 60) return `in ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `in ${hours} h ${minutes % 60} min`;
+  return new Date(iso).toLocaleDateString('en-US', { weekday: 'long' });
 }
 
-function describeSync(sync: SyncState): { text: string; tone: string } {
+function setTone(id: string, text: string, tone: 'ok' | 'warn' | 'bad'): void {
+  const element = byId(id);
+  element.textContent = text;
+  element.dataset.tone = tone;
+}
+
+function describeSync(sync: SyncState): [string, 'ok' | 'warn' | 'bad'] {
   switch (sync.state) {
-    case 'unconfigured':
-      return { text: 'Chưa cài đặt', tone: 'warn' };
+    case 'unpaired':
+      return ['Not connected', 'bad'];
     case 'ok':
-      return { text: `Đã đồng bộ ${clock(sync.at)}`, tone: 'ok' };
+      return [`Synced ${clock(sync.at)}`, 'ok'];
     case 'failed':
-      return {
-        text: sync.lastOkAt ? `Mất kết nối, dùng bản lúc ${clock(sync.lastOkAt)}` : `Lỗi: ${sync.reason}`,
-        tone: 'bad',
-      };
+      return sync.lastOkAt ? [`Offline, using ${clock(sync.lastOkAt)} copy`, 'warn'] : [`Offline: ${sync.reason}`, 'bad'];
   }
 }
 
-function renderStatus(status: StatusView): void {
-  const now = new Date();
-  if (status.next) {
-    const at = new Date(status.next.at);
-    const day = at.toDateString() === now.toDateString() ? '' : `${at.toLocaleDateString('vi-VN', { weekday: 'long' })}, `;
-    byId('next-time').textContent = clock(status.next.at);
-    byId('next-detail').textContent = `${day}${status.next.label} · ${countdown(at, now)}`;
+function renderBoard(status: StatusView): void {
+  byId('device-name').textContent = status.deviceName;
+  const headline = byId('headline');
+  headline.className = 'headline';
+  if (status.onNow) {
+    headline.classList.add('on');
+    headline.replaceChildren('Break until ', h('span', { className: 'time' }, clock(status.onNow.until)));
+    byId('sub').textContent = status.onNow.label;
+  } else if (status.next) {
+    headline.replaceChildren('Next break at ', h('span', { className: 'time' }, clock(status.next.at)));
+    byId('sub').textContent = `${status.next.label} · ${until(status.next.at, status.clockOffsetMs)}`;
   } else {
-    byId('next-time').textContent = '--:--';
-    byId('next-detail').textContent = 'Chưa có giờ chuông nào đang bật';
+    headline.textContent = 'No breaks scheduled';
+    byId('sub').textContent = 'Add breaks in the admin page.';
   }
 
-  const sync = describeSync(status.sync);
-  const syncState = byId('sync-state');
-  syncState.textContent = sync.text;
-  syncState.dataset.tone = sync.tone;
-  if (status.sync.state === 'failed') syncState.title = status.sync.reason;
+  const [syncText, syncTone] = describeSync(status.sync);
+  setTone('sync-state', syncText, syncTone);
+  if (status.messageReady === null) setTone('message-state', 'None for the next break', 'ok');
+  else setTone('message-state', status.messageReady ? 'Ready' : 'Preparing voice…', status.messageReady ? 'ok' : 'warn');
+  const drift = Math.abs(status.clockOffsetMs) / 1000;
+  setTone('clock-state', drift < 1 ? 'In sync' : `Corrected by ${drift.toFixed(1)} s`, drift > 30 ? 'warn' : 'ok');
+  if (status.sync.state === 'failed') byId('sync-state').title = status.sync.reason;
 
-  const message = byId('message-state');
-  message.textContent = status.messageReady === null ? 'Không có' : status.messageReady ? 'Đã sẵn sàng' : 'Đang tạo giọng đọc…';
-  message.dataset.tone = status.messageReady === false ? 'warn' : 'ok';
-
-  byId('queue-count').textContent = `${status.queue.length} bài`;
-  const queue = byId<HTMLOListElement>('queue');
-  if (status.queue.length === 0) {
-    queue.replaceChildren(h('li', { className: 'empty' }, 'Chưa có ai order. Mọi người order trên web, bài sẽ hiện ở đây.'));
-    return;
-  }
-  queue.replaceChildren(
-    ...status.queue.map((song, index) =>
-      h(
-        'li',
-        { className: 'song' },
-        h('span', { className: 'position' }, String(index + 1)),
-        h('img', { className: 'thumb', src: `https://i.ytimg.com/vi/${song.videoId}/mqdefault.jpg`, alt: '' }),
-        h(
-          'span',
-          { className: 'song-text' },
-          h('span', { className: 'song-title' }, song.title),
-          h('span', { className: 'song-by' }, [song.requester, song.dedication && `“${song.dedication}”`].filter(Boolean).join(' · ')),
-        ),
-      ),
-    ),
+  byId('queue-count').textContent = status.queue.length ? String(status.queue.length) : '';
+  byId('queue').replaceChildren(
+    ...(status.queue.length
+      ? status.queue.map((song) =>
+          h(
+            'li',
+            { className: 'song' },
+            h('img', { className: 'thumb', src: `https://i.ytimg.com/vi/${song.videoId}/mqdefault.jpg`, alt: '' }),
+            h(
+              'div',
+              { className: 'song-body' },
+              h('p', { className: 'song-title' }, song.title),
+              song.dedication ? h('p', { className: 'hand' }, `“${song.dedication}”`) : null,
+              h('p', { className: 'song-by' }, song.requester),
+            ),
+          ),
+        )
+      : [h('li', { className: 'empty' }, 'Nobody has sent a song yet. The bell and announcement still play.')]),
   );
 }
 
-function showPlayer(state: PlayerState): void {
+let lastPlayer: PlayerState = { playing: false, label: '', title: '', kind: null };
+
+function render(status: StatusView): void {
+  showPlayer(lastPlayer, status);
+  const paired = status.sync.state !== 'unpaired';
+  byId('pair-view').hidden = paired;
+  byId('board-view').hidden = !paired;
+  if (paired) renderBoard(status);
+}
+
+function idleText(status: StatusView | null): string {
+  return status?.onNow ? 'Break is on · nothing playing' : 'Waiting for the next break';
+}
+
+function showPlayer(state: PlayerState, status: StatusView | null): void {
   byId('now').classList.toggle('playing', state.playing);
-  byId('now-kind').textContent = state.kind ? `${KIND_LABEL[state.kind]} · ${state.label}` : 'Đang chờ giờ chuông';
-  byId('now-title').textContent = state.title;
+  byId('now-kind').textContent = state.kind ? `${KIND_LABEL[state.kind]} · ${state.label}` : idleText(status);
+  byId('now-title').textContent = state.kind === 'song' ? state.title : '';
   byId('stop').hidden = !state.playing;
   byId('rehearse').hidden = state.playing;
+  byId('rehearse-hint').hidden = state.playing;
+}
+
+function wirePairing(api: BellApi): void {
+  const form = byId<HTMLFormElement>('pair-form');
+  const error = byId('pair-error');
+  const submit = byId<HTMLButtonElement>('pair-submit');
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    submit.disabled = true;
+    submit.textContent = 'Connecting…';
+    error.textContent = '';
+    try {
+      render(await api.pair(String(data.get('server')), String(data.get('code'))));
+    } catch (failure) {
+      error.textContent = (failure as Error).message.replace(REMOTE_PREFIX, '');
+    } finally {
+      submit.disabled = false;
+      submit.textContent = 'Connect';
+    }
+  });
+}
+
+function wirePreferences(api: BellApi): void {
+  const dialog = byId<HTMLDialogElement>('preferences');
+  const form = byId<HTMLFormElement>('preferences-form');
+  const bellName = byId('bell-name');
+  let bellFile: string | null = null;
+  const setBell = (file: string | null) => {
+    bellFile = file;
+    bellName.textContent = file ? fileName(file) : 'Default bell';
+    bellName.title = file ?? '';
+  };
+  byId('open-preferences').addEventListener('click', async () => {
+    const preferences = await api.preferences();
+    setBell(preferences.bellFile);
+    (form.elements.namedItem('launch') as HTMLInputElement).checked = preferences.launchAtLogin;
+    dialog.showModal();
+  });
+  byId('pick-bell').addEventListener('click', async () => {
+    const file = await api.pickBellFile();
+    if (file) setBell(file);
+  });
+  byId('reset-bell').addEventListener('click', () => setBell(null));
+  byId('cancel-preferences').addEventListener('click', () => dialog.close());
+  byId('unpair').addEventListener('click', async () => {
+    if (!confirm('Disconnect this player? It stops ringing until you pair it again.')) return;
+    dialog.close();
+    render(await api.unpair());
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    await api.savePreferences({ bellFile, launchAtLogin: (form.elements.namedItem('launch') as HTMLInputElement).checked });
+    dialog.close();
+  });
 }
 
 async function main(): Promise<void> {
   const api = window.bell;
   let latest = await api.status();
+  const refresh = async () => {
+    latest = await api.status();
+    render(latest);
+  };
 
   const player = new SequentialPlayer(byId('embed-host'), {
     changed: (state) => {
-      showPlayer(state);
+      lastPlayer = state;
+      void refresh();
       api.reportPlayer(state);
     },
     songStarted: (requestId) => api.reportSongStarted(requestId),
@@ -116,17 +195,17 @@ async function main(): Promise<void> {
   api.onWarning(toast);
   api.onStatus((status) => {
     latest = status;
-    renderStatus(status);
+    render(status);
   });
 
-  const settings = new SettingsDialog(api, async () => renderStatus(await api.status()));
+  wirePairing(api);
+  wirePreferences(api);
   byId('stop').addEventListener('click', () => player.stop());
   byId('rehearse').addEventListener('click', () => void api.rehearse());
-  byId('sync-now').addEventListener('click', async () => renderStatus(await api.syncNow()));
+  byId('sync-now').addEventListener('click', async () => render(await api.syncNow()));
 
-  renderStatus(latest);
-  window.setInterval(() => renderStatus(latest), 20_000);
-  if (latest.sync.state === 'unconfigured') void settings.open();
+  render(latest);
+  window.setInterval(() => void refresh(), 20_000);
 }
 
 void main();

@@ -1,15 +1,18 @@
 import type { BreakSchedule, Program, Settings, SongRequest, Weekday } from '../shared/contract';
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 
 export const DEFAULT_SETTINGS: Settings = {
   serverUrl: '',
   deviceToken: '',
+  deviceName: '',
   bellFile: null,
-  volume: 0.9,
   launchAtLogin: true,
 };
+
+export const EMPTY_PROGRAM: Program = { schedules: [], holidays: [], queue: [], volume: 0.9 };
 
 type Raw = Record<string, unknown>;
 
@@ -25,13 +28,19 @@ function clamp(value: unknown, min: number, max: number, fallback: number): numb
   return typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 }
 
+export function normalizeServerUrl(value: string): string {
+  const trimmed = value.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  return /^https?:\/\//.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
 export function parseSettings(value: unknown): Settings {
   const raw = record(value);
   return {
-    serverUrl: text(raw.serverUrl).trim().replace(/\/+$/, ''),
+    serverUrl: normalizeServerUrl(text(raw.serverUrl)),
     deviceToken: text(raw.deviceToken).trim(),
+    deviceName: text(raw.deviceName),
     bellFile: text(raw.bellFile) || null,
-    volume: clamp(raw.volume, 0, 1, DEFAULT_SETTINGS.volume),
     launchAtLogin: raw.launchAtLogin !== false,
   };
 }
@@ -46,19 +55,19 @@ function parseSchedule(value: unknown): BreakSchedule | null {
     : [];
   return {
     id,
-    label: text(raw.label) || 'Ra chơi',
+    label: text(raw.label) || 'Break',
     time,
     weekdays,
     enabled: raw.enabled !== false,
     message: text(raw.message).trim(),
-    musicMinutes: Math.round(clamp(raw.musicMinutes, 0, 240, 15)),
+    durationMinutes: Math.round(clamp(raw.duration_minutes ?? raw.durationMinutes, 0, 240, 10)),
   };
 }
 
 function parseSong(value: unknown): SongRequest | null {
   const raw = record(value);
   const id = text(raw.id);
-  const videoId = text(raw.videoId);
+  const videoId = text(raw.video_id ?? raw.videoId);
   if (!id || !VIDEO_ID_PATTERN.test(videoId)) return null;
   return {
     id,
@@ -73,5 +82,13 @@ export function parseProgram(value: unknown): Program {
   const raw = record(value);
   const list = <T>(items: unknown, parse: (item: unknown) => T | null): T[] =>
     Array.isArray(items) ? items.map(parse).filter((item): item is T => item !== null) : [];
-  return { schedules: list(raw.schedules, parseSchedule), queue: list(raw.queue, parseSong) };
+  const holidays = Array.isArray(raw.holidays)
+    ? raw.holidays.map((d) => (typeof d === 'string' ? d : text(record(d).day))).filter((d) => DATE_PATTERN.test(d))
+    : [];
+  return {
+    schedules: list(raw.schedules, parseSchedule),
+    holidays,
+    queue: list(raw.queue, parseSong),
+    volume: clamp(record(raw.settings).volume ?? raw.volume, 0, 1, EMPTY_PROGRAM.volume),
+  };
 }

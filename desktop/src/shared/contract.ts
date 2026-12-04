@@ -7,7 +7,7 @@ export interface BreakSchedule {
   weekdays: Weekday[];
   enabled: boolean;
   message: string;
-  musicMinutes: number;
+  durationMinutes: number;
 }
 
 export interface SongRequest {
@@ -20,14 +20,16 @@ export interface SongRequest {
 
 export interface Program {
   schedules: BreakSchedule[];
+  holidays: string[];
   queue: SongRequest[];
+  volume: number;
 }
 
 export interface Settings {
   serverUrl: string;
   deviceToken: string;
+  deviceName: string;
   bellFile: string | null;
-  volume: number;
   launchAtLogin: boolean;
 }
 
@@ -43,9 +45,8 @@ export interface Track {
 export interface BreakProgram {
   label: string;
   tracks: Track[];
-  musicMinutes: number;
+  stopAfterMs: number | null;
   volume: number;
-  embedOrigin: string;
 }
 
 export interface PlayerState {
@@ -56,23 +57,33 @@ export interface PlayerState {
 }
 
 export type SyncState =
-  | { state: 'unconfigured' }
+  | { state: 'unpaired' }
   | { state: 'ok'; at: string }
   | { state: 'failed'; at: string; reason: string; lastOkAt: string | null };
 
 export interface StatusView {
+  deviceName: string;
   next: { id: string; label: string; at: string } | null;
+  onNow: { label: string; until: string } | null;
   queue: SongRequest[];
   sync: SyncState;
   messageReady: boolean | null;
+  clockOffsetMs: number;
+}
+
+export interface LocalPreferences {
+  bellFile: string | null;
+  launchAtLogin: boolean;
 }
 
 export interface BellApi {
-  loadSettings(): Promise<Settings>;
-  saveSettings(settings: Settings): Promise<Settings>;
   status(): Promise<StatusView>;
-  syncNow(): Promise<StatusView>;
+  pair(serverUrl: string, code: string): Promise<StatusView>;
+  unpair(): Promise<StatusView>;
+  preferences(): Promise<LocalPreferences>;
+  savePreferences(preferences: LocalPreferences): Promise<LocalPreferences>;
   pickBellFile(): Promise<string | null>;
+  syncNow(): Promise<StatusView>;
   rehearse(): Promise<void>;
   stop(): Promise<void>;
   reportPlayer(state: PlayerState): void;

@@ -1,29 +1,34 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { PlayedSong } from '../main/bell-server-gateway';
 import { PlayedReporter } from '../main/played-reporter';
 
-test('keeps played songs pending until the web confirms them', async () => {
-  const sent: string[][] = [];
-  let online = false;
+const song = (requestId: string): PlayedSong => ({ requestId, scheduleId: 'morning', startsOn: '2026-12-04' });
+
+test('keeps played songs pending until the server confirms them', async () => {
+  const sent: PlayedSong[] = [];
   const forgotten: string[] = [];
+  let online = false;
   const reporter = new PlayedReporter(
     {
-      markPlayed: async (ids) => {
+      markPlayed: async (played) => {
         if (!online) throw new Error('offline');
-        sent.push(ids);
+        sent.push(played);
       },
     },
-    (ids) => forgotten.push(...ids),
+    (id) => forgotten.push(id),
   );
-  reporter.record('r1');
+
+  reporter.record(song('a'));
   await reporter.flush();
-  assert.deepEqual(reporter.pending(), ['r1']);
-  assert.deepEqual(forgotten, ['r1']);
+  assert.deepEqual(reporter.pending(), ['a']);
+  assert.deepEqual(forgotten, ['a']);
 
   online = true;
-  reporter.record('r2');
+  reporter.record(song('b'));
   await reporter.flush();
   await reporter.flush();
   assert.deepEqual(reporter.pending(), []);
-  assert.deepEqual(sent.flat().sort(), ['r1', 'r2']);
+  assert.deepEqual(sent.map((s) => s.requestId).sort(), ['a', 'b']);
+  assert.equal(sent[0].scheduleId, 'morning');
 });

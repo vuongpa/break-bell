@@ -3,10 +3,13 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import re
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .data_service import BellDataService, bell_data
@@ -15,6 +18,7 @@ from .gateways import SpeechUnavailable, TextToSpeechGateway, YouTubeOEmbedGatew
 from .services import BoardService, DeviceService, SongOrderService, utcnow
 
 ADMIN_COOKIE = "bell_admin"
+WEB = Path(__file__).with_name("web")
 
 
 def admin_token() -> str | None:
@@ -33,13 +37,13 @@ def require_admin(request: Request) -> None:
     token = admin_token()
     cookie = request.cookies.get(ADMIN_COOKIE, "")
     if not token or not hmac.compare_digest(cookie, token):
-        raise HTTPException(401, "Cần đăng nhập admin")
+        raise HTTPException(401, "Sign in as admin first")
 
 
 def require_device(store: Data, authorization: Annotated[str, Header()] = "") -> Device:
     device = DeviceService(store).authenticate(authorization.removeprefix("Bearer ").strip())
     if not device:
-        raise HTTPException(401, "Máy phát chưa được ghép hoặc đã bị gỡ")
+        raise HTTPException(401, "This player isn't paired or was removed")
     return device
 
 
@@ -52,7 +56,7 @@ def client_key(request: Request) -> str:
 async def speech(text: str) -> Response:
     text = text.strip()
     if not text or len(text) > MAX_MESSAGE:
-        raise HTTPException(400, "Lời nhắn trống hoặc quá dài")
+        raise HTTPException(400, "The message is empty or too long")
     try:
         audio = await TextToSpeechGateway().synthesize(text)
     except SpeechUnavailable as error:
@@ -120,7 +124,7 @@ async def order(body: OrderBody, request: Request, store: Data) -> dict:
 def login(body: LoginBody, response: Response) -> dict:
     password = os.environ.get("ADMIN_PASSWORD") or ""
     if not password or not hmac.compare_digest(body.password, password):
-        raise HTTPException(401, "Sai mật khẩu")
+        raise HTTPException(401, "Wrong password")
     response.set_cookie(
         ADMIN_COOKIE,
         admin_token() or "",
@@ -204,7 +208,7 @@ def create_device(body: NameBody, store: Data) -> dict:
 def new_pairing_code(device_id: str, store: Data) -> dict:
     found = store.device(device_id)
     if not found or found.token_hash:
-        raise HTTPException(404, "Không có máy chờ ghép này")
+        raise HTTPException(404, "No unpaired player with that id")
     return {"pairing_code": DeviceService(store).issue_pairing_code(found)}
 
 
@@ -248,7 +252,7 @@ async def device_speech(body: SpeechBody, me: Annotated[Device, Depends(require_
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Chuông Ra Chơi", docs_url=None, redoc_url=None)
+    app = FastAPI(title="Break Bell", docs_url=None, redoc_url=None)
 
     @app.exception_handler(ValidationError)
     async def validation_error(_: Request, error: ValidationError) -> JSONResponse:
@@ -257,4 +261,20 @@ def create_app() -> FastAPI:
     app.include_router(public)
     app.include_router(admin)
     app.include_router(device)
+
+    @app.get("/", include_in_schema=False)
+    def request_page() -> FileResponse:
+        return FileResponse(WEB / "request.html")
+
+    @app.get("/admin", include_in_schema=False)
+    def admin_page() -> FileResponse:
+        return FileResponse(WEB / "admin.html")
+
+    @app.get("/play/{video_id}", include_in_schema=False)
+    def play_page(video_id: str) -> FileResponse:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
+            raise HTTPException(404, "Unknown video")
+        return FileResponse(WEB / "play.html")
+
+    app.mount("/", StaticFiles(directory=WEB), name="web")
     return app

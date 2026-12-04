@@ -1,41 +1,35 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BreakProgramComposer } from '../domain/break-program';
-import { parseProgram } from '../domain/parsing';
-import type { BreakSchedule, Settings } from '../shared/contract';
+import { BreakProgramComposer, type BreakRequest } from '../domain/break-program';
 
-const settings: Settings = { serverUrl: 'https://bell.example.com', deviceToken: 't', bellFile: null, volume: 0.5, launchAtLogin: false };
-const schedule: BreakSchedule = { id: 's', label: 'Ra chơi', time: '09:30', weekdays: [1], enabled: true, message: 'Ra chơi rồi', musicMinutes: 10 };
-const queue = parseProgram({
-  queue: [
-    { id: 'r1', videoId: 'aaaaaaaaaaa', title: 'Bài 1', requester: 'Lan' },
-    { id: 'r2', videoId: 'bad', title: 'Hỏng' },
-  ],
-}).queue;
+const request: BreakRequest = {
+  label: 'Morning break',
+  message: 'Time for a break',
+  stopAfterMs: 600_000,
+  queue: [{ id: 'r1', videoId: 'dQw4w9WgXcQ', title: 'Song', requester: 'An', dedication: '' }],
+  volume: 0.8,
+  serverUrl: 'https://bell.example.com',
+  bellFile: null,
+};
 
-test('orders bell, spoken message, then queued songs through the web player', async () => {
-  const composer = new BreakProgramComposer('/app/bell.wav', { audioFor: async () => '/cache/msg.mp3' }, () => true);
-  const { program, warnings } = await composer.compose(schedule, queue, settings);
+test('plays bell, announcement, then queued songs through the server player', async () => {
+  const composer = new BreakProgramComposer('/app/bell.wav', { audioFor: async () => '/cache/msg.wav' }, () => true);
+  const { program, warnings } = await composer.compose(request);
   assert.deepEqual(warnings, []);
-  assert.deepEqual(
-    program.tracks.map((t) => [t.kind, t.url, t.requestId]),
-    [
-      ['bell', 'file:///app/bell.wav', undefined],
-      ['message', 'file:///cache/msg.mp3', undefined],
-      ['song', 'https://bell.example.com/play/aaaaaaaaaaa?volume=0.50', 'r1'],
-    ],
-  );
-  assert.equal(program.embedOrigin, 'https://bell.example.com');
+  assert.deepEqual(program.tracks.map((t) => t.kind), ['bell', 'message', 'song']);
+  assert.equal(program.tracks[2].url, 'https://bell.example.com/play/dQw4w9WgXcQ?volume=0.80');
+  assert.equal(program.tracks[2].requestId, 'r1');
+  assert.equal(program.stopAfterMs, 600_000);
 });
 
-test('still rings when speech or the custom bell is unavailable', async () => {
+test('still rings when the voice service and custom bell fail', async () => {
   const composer = new BreakProgramComposer(
     '/app/bell.wav',
-    { audioFor: async () => Promise.reject(new Error('offline')) },
+    { audioFor: async () => Promise.reject(new Error('TTS down')) },
     () => false,
   );
-  const { program, warnings } = await composer.compose(schedule, [], { ...settings, bellFile: '/missing.mp3' });
-  assert.deepEqual(program.tracks.map((t) => t.kind), ['bell']);
+  const { program, warnings } = await composer.compose({ ...request, bellFile: '/missing.mp3' });
+  assert.deepEqual(program.tracks.map((t) => t.kind), ['bell', 'song']);
   assert.equal(program.tracks[0].url, 'file:///app/bell.wav');
   assert.equal(warnings.length, 2);
 });

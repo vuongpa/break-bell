@@ -1,105 +1,103 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self' file:; img-src 'self' data: https://i.ytimg.com; frame-src https:"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; media-src 'self' file: blob:; img-src 'self' data: https://i.ytimg.com; frame-src https: http:"
     />
-    <title>Chuông Ra Chơi</title>
+    <title>Break Bell</title>
+    <link rel="stylesheet" href="./fonts.css" />
     <link rel="stylesheet" href="./styles.css" />
     <script type="module" src="./app.js"></script>
   </head>
   <body>
-    <header class="topbar">
-      <div class="brand">Chuông Ra Chơi</div>
-      <div class="next" data-testid="next-bell">
-        <span class="next-label">Chuông tiếp theo</span>
-        <span class="next-time" id="next-time">--:--</span>
-        <span class="next-detail" id="next-detail"></span>
-      </div>
-      <button class="ghost" id="open-settings" data-testid="open-settings">Cài đặt</button>
-    </header>
-
-    <main class="layout">
-      <section class="queue-panel">
-        <div class="panel-head">
-          <h2>Hàng chờ order</h2>
-          <span class="count" id="queue-count" data-testid="queue-count"></span>
-        </div>
-        <ol class="queue" id="queue" data-testid="queue"></ol>
-      </section>
-
-      <aside class="side">
-        <section class="now" id="now" data-testid="now-playing">
-          <div class="now-head">
-            <span class="now-kind" id="now-kind">Đang chờ giờ chuông</span>
-            <span class="now-title" id="now-title"></span>
-          </div>
-          <div class="embed-host" id="embed-host"></div>
-          <div class="now-actions">
-            <button class="primary" id="rehearse" data-testid="rehearse">Rung thử</button>
-            <button class="danger-solid" id="stop" data-testid="stop" hidden>Dừng</button>
-          </div>
-          <p class="hint">Rung thử phát chuông, lời nhắn và nhạc nhưng không xoá bài khỏi hàng chờ.</p>
-        </section>
-
-        <section class="health">
-          <div class="health-row">
-            <span>Kết nối web</span>
-            <span class="health-value" id="sync-state" data-testid="sync-state"></span>
-          </div>
-          <div class="health-row">
-            <span>Lời nhắn sắp tới</span>
-            <span class="health-value" id="message-state" data-testid="message-state"></span>
-          </div>
-          <button class="ghost" id="sync-now" data-testid="sync-now">Đồng bộ ngay</button>
-        </section>
-      </aside>
+    <main class="pair" id="pair-view" hidden data-testid="pair-view">
+      <form class="pair-card" id="pair-form">
+        <h1>Connect this player</h1>
+        <p class="muted">In the admin page, open Players, add this computer and type the 6-character code here.</p>
+        <label class="field">
+          <span>Server address</span>
+          <input class="input" name="server" required spellcheck="false" placeholder="break-bell.vercel.app" data-testid="pair-server" />
+        </label>
+        <label class="field">
+          <span>Pairing code</span>
+          <input class="input code" name="code" required maxlength="6" autocomplete="off" spellcheck="false" placeholder="ABC123" data-testid="pair-code" />
+        </label>
+        <button class="button" id="pair-submit" data-testid="pair-submit">Connect</button>
+        <p class="note bad" id="pair-error" role="alert"></p>
+      </form>
     </main>
+
+    <div class="board" id="board-view" hidden data-testid="board-view">
+      <header class="top">
+        <div class="headline-block">
+          <p class="eyebrow" id="device-name"></p>
+          <h1 class="headline" id="headline" data-testid="headline"></h1>
+          <p class="sub" id="sub"></p>
+        </div>
+        <button class="button quiet" id="open-preferences" data-testid="open-preferences">Settings</button>
+      </header>
+
+      <div class="columns">
+        <section class="queue">
+          <h2>Up next <span class="muted" id="queue-count"></span></h2>
+          <ol class="list" id="queue" data-testid="queue"></ol>
+        </section>
+
+        <aside class="side">
+          <section class="now" id="now" data-testid="now-playing">
+            <p class="now-kind" id="now-kind">Waiting for the next break</p>
+            <p class="now-title" id="now-title"></p>
+            <div class="embed" id="embed-host"></div>
+            <button class="button" id="rehearse" data-testid="rehearse">Test the bell</button>
+            <button class="button stop" id="stop" hidden data-testid="stop">Stop</button>
+            <p class="muted small" id="rehearse-hint">Bell, announcement and a minute of music. Nothing leaves the queue.</p>
+          </section>
+
+          <dl class="health">
+            <div>
+              <dt>Server</dt>
+              <dd id="sync-state" data-testid="sync-state"></dd>
+            </div>
+            <div>
+              <dt>Announcement</dt>
+              <dd id="message-state" data-testid="message-state"></dd>
+            </div>
+            <div>
+              <dt>Clock</dt>
+              <dd id="clock-state" data-testid="clock-state"></dd>
+            </div>
+          </dl>
+          <button class="link" id="sync-now" data-testid="sync-now">Sync now</button>
+        </aside>
+      </div>
+    </div>
 
     <div class="toasts" id="toasts"></div>
 
-    <dialog id="settings" data-testid="settings">
-      <form method="dialog" class="settings-form" id="settings-form">
-        <h2>Cài đặt</h2>
-
-        <fieldset>
-          <legend>Kết nối web order nhạc</legend>
-          <label>
-            <span>Địa chỉ web</span>
-            <input id="server-url" type="url" required spellcheck="false" placeholder="https://ten-truong.vercel.app" data-testid="server-url" />
-          </label>
-          <label>
-            <span>Mã thiết bị</span>
-            <input id="device-token" type="password" required spellcheck="false" autocomplete="off" data-testid="device-token" />
-          </label>
-        </fieldset>
-
-        <fieldset>
-          <legend>Âm thanh</legend>
-          <label>
-            <span>Tiếng chuông</span>
-            <div class="inline">
-              <span class="file-name" id="bell-name">Chuông mặc định</span>
-              <button type="button" class="ghost" id="pick-bell" data-testid="pick-bell">Chọn file</button>
-              <button type="button" class="ghost" id="reset-bell">Mặc định</button>
-            </div>
-          </label>
-          <label>
-            <span>Âm lượng</span>
-            <input id="volume" type="range" min="0" max="1" step="0.05" data-testid="volume" />
-          </label>
-          <label class="check">
-            <input id="launch-at-login" type="checkbox" data-testid="launch-at-login" />
-            <span>Tự mở khi bật máy</span>
-          </label>
-        </fieldset>
-
-        <p class="hint" id="settings-status"></p>
-        <div class="dialog-actions">
-          <button type="button" class="ghost" id="cancel-settings">Huỷ</button>
-          <button type="submit" class="primary" data-testid="save-settings">Lưu</button>
+    <dialog id="preferences" data-testid="preferences">
+      <form method="dialog" class="dialog-form" id="preferences-form">
+        <h2>Settings</h2>
+        <div class="field">
+          <span>Bell sound</span>
+          <div class="inline">
+            <span class="file-name" id="bell-name">Default bell</span>
+            <button type="button" class="button quiet" id="pick-bell" data-testid="pick-bell">Choose file</button>
+            <button type="button" class="button quiet" id="reset-bell">Use default</button>
+          </div>
+        </div>
+        <label class="check">
+          <input type="checkbox" name="launch" data-testid="launch-at-login" />
+          <span>Open Break Bell when this computer starts</span>
+        </label>
+        <p class="muted small">Volume, breaks and announcements are set in the admin page.</p>
+        <div class="dialog-foot">
+          <button type="button" class="button danger" id="unpair" data-testid="unpair">Disconnect this player</button>
+          <div class="inline">
+            <button type="button" class="button quiet" id="cancel-preferences">Cancel</button>
+            <button class="button" data-testid="save-preferences">Save</button>
+          </div>
         </div>
       </form>
     </dialog>

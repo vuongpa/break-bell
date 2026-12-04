@@ -21,9 +21,9 @@ export class BellWindow implements PlayerOutput {
       minWidth: 860,
       minHeight: 560,
       show: false,
-      title: 'Chuông Ra Chơi',
+      title: 'Break Bell',
       icon: nativeImage.createFromPath(this.iconPath),
-      backgroundColor: '#f6f3ee',
+      backgroundColor: '#fbfaf6',
       autoHideMenuBar: true,
       webPreferences: {
         preload: join(this.distDir, 'preload', 'preload.js'),
