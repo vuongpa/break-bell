@@ -26,7 +26,7 @@ Chuông giải lao của công ty: 10:00 và 15:00, mỗi lượt 10 phút, từ
 
 ## Việc cho Claude trên Mac
 
-Làm lần lượt từ bước 1 tới bước 5. Bước nào lỗi thì đọc mục "Gỡ lỗi" ở cuối.
+Repo: `git@github.com:vuongpa/break-bell.git`. Làm lần lượt từ bước 1 tới bước 5. Bước nào lỗi thì đọc mục "Gỡ lỗi" ở cuối.
 
 ### 0. Cần có
 
@@ -55,7 +55,7 @@ Trong Vercel dashboard của project:
 | Biến | Giá trị |
 |---|---|
 | `ADMIN_PASSWORD` | mật khẩu admin, tự đặt |
-| `TTS_BASE_URL` | URL **public** của API TTS (xem mục "Lời nhắn TTS") |
+| `TTS_BASE_URL` | `https://x99.tailc66c29.ts.net/tts-api` |
 | `TTS_API_KEY` | key của API TTS (lấy từ người dùng, không ghi vào repo) |
 | `TTS_VOICE` | để trống để dùng giọng mặc định |
 
@@ -113,17 +113,17 @@ Nút **Test the bell** trên máy phát phát thử chuông, lời nhắn và 1 
 
 ---
 
-## Lời nhắn TTS (cần người dùng quyết)
+## Lời nhắn TTS
 
-API TTS (VieNeu) đang chạy trên X99 và chỉ vào được trong tailnet: `https://x99.tailc66c29.ts.net/tts-api` → `127.0.0.1:17870`, endpoint `POST /v1/audio/speech` kiểu OpenAI, header `Authorization: Bearer <key>`.
+API TTS (VieNeu) chạy trên X99 và đã public qua Tailscale Funnel:
 
-Vercel nằm ngoài tailnet nên **không gọi được** địa chỉ này. Có 3 hướng, mở X99 ra internet là việc người dùng phải đồng ý:
+- `TTS_BASE_URL=https://x99.tailc66c29.ts.net/tts-api`
+- endpoint `POST /v1/audio/speech` kiểu OpenAI, header `Authorization: Bearer <key>`. Hỏi người dùng lấy key, không ghi vào repo.
+- Basic auth của Caddy chỉ áp cho trang web `/tts`, không áp cho `/tts-api`. API tự bắt key, gọi thiếu key thì trả 401.
 
-1. `tailscale funnel` cho riêng đường `/tts-api` trên X99. Nhanh nhất, URL giữ nguyên.
-2. Cloudflare named tunnel (không dùng Quick Tunnel vì hay bị 429).
-3. Chưa mở gì cả: chuông và nhạc vẫn chạy bình thường, chỉ thiếu lời nhắn. App hiện "Skipped the announcement".
+Kiểm tra trước khi deploy: `curl https://x99.tailc66c29.ts.net/tts-api/health` phải trả 200.
 
-Lời nhắn được tạo một lần, cache trên từng máy phát (theo nội dung), nên API TTS chỉ bị gọi khi admin đổi lời nhắn.
+Lời nhắn được tạo một lần và cache trên từng máy phát (theo nội dung), nên API TTS chỉ bị gọi khi admin đổi lời nhắn. Nếu X99 tắt hoặc Funnel tắt, chuông và nhạc vẫn chạy, chỉ thiếu lời nhắn (app hiện "Skipped the announcement").
 
 ## Chạy server ở local
 
