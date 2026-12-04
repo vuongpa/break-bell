@@ -41,7 +41,8 @@
     },
     "directories": {
       "output": "release"
-    }
+    },
+    "icon": "assets/icon.png"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
