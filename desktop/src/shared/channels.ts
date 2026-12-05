@@ -4,7 +4,6 @@ export const enum Channel {
   Unpair = 'device:unpair',
   Preferences = 'preferences:get',
   SavePreferences = 'preferences:save',
-  PickBell = 'dialog:pick-bell',
   SyncNow = 'status:sync',
   Rehearse = 'bell:rehearse',
   Stop = 'bell:stop',

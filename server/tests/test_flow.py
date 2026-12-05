@@ -167,27 +167,44 @@ def test_voice_choice_is_used_for_speech(client, monkeypatch):
 
 
 
-def test_admin_bell_reaches_every_player_and_can_be_reset(client):
+def test_each_break_rings_a_bell_from_the_server_library(client):
     login(client)
     headers = pair_device(client, "Pantry speaker")
-    assert client.get("/api/device/bell", headers=headers).status_code == 404
+    chime = client.post("/api/admin/bells", files={"file": ("School chime.mp3", b"ID3-chime", "audio/mpeg")}).json()
+    gong = client.post("/api/admin/bells", files={"file": ("Gong.wav", b"RIFF-gong", "audio/wav")}).json()
+    assert chime["name"] == "School chime" and chime["id"].endswith(".mp3")
+    assert [b["name"] for b in client.get("/api/admin/board").json()["bells"]] == ["Gong", "School chime"]
+    assert client.post("/api/admin/bells", files={"file": ("notes.txt", b"hello", "text/plain")}).status_code == 400
 
-    saved = client.put("/api/admin/bell", files={"file": ("School chime.mp3", b"ID3-chime", "audio/mpeg")}).json()
-    assert saved["name"] == "School chime"
-    assert saved["id"].endswith(".mp3")
-    settings = client.get("/api/device/program", headers=headers).json()["settings"]
-    assert (settings["bell_id"], settings["bell_name"]) == (saved["id"], "School chime")
-    bell = client.get("/api/device/bell", headers=headers)
-    assert bell.content == b"ID3-chime"
-    assert bell.headers["content-type"] == "audio/mpeg"
+    client.put("/api/admin/schedules/morning", json={"time": "10:00", "label": "Morning", "weekdays": [1], "bell_id": chime["id"]})
+    client.put("/api/admin/schedules/afternoon", json={"time": "15:00", "label": "Afternoon", "weekdays": [1], "bell_id": gong["id"]})
+    rings = {s["id"]: s["bell_id"] for s in client.get("/api/device/program", headers=headers).json()["schedules"]}
+    assert rings == {"morning": chime["id"], "afternoon": gong["id"]}
+    bell = client.get(f"/api/device/bells/{gong['id']}", headers=headers)
+    assert (bell.content, bell.headers["content-type"]) == (b"RIFF-gong", "audio/wav")
 
-    client.put("/api/admin/settings", json={"volume": 0.5, "bell_id": "evil"})
-    assert client.get("/api/device/program", headers=headers).json()["settings"]["bell_id"] == saved["id"]
+    missing = client.put("/api/admin/schedules/morning", json={"time": "10:00", "weekdays": [1], "bell_id": "000000000000.mp3"})
+    assert missing.status_code == 400
 
-    assert client.put("/api/admin/bell", files={"file": ("notes.txt", b"hello", "text/plain")}).status_code == 400
-    client.delete("/api/admin/bell")
-    assert client.get("/api/device/program", headers=headers).json()["settings"]["bell_id"] == ""
-    assert client.get("/api/device/bell", headers=headers).status_code == 404
+    client.delete(f"/api/admin/bells/{gong['id']}")
+    rings = {s["id"]: s["bell_id"] for s in client.get("/api/device/program", headers=headers).json()["schedules"]}
+    assert rings == {"morning": chime["id"], "afternoon": ""}
+    assert client.get(f"/api/device/bells/{gong['id']}", headers=headers).status_code == 404
+
+
+def test_the_old_single_bell_moves_into_the_library_for_every_break():
+    import base64
+    import json
+
+    store = BellDataService(fakeredis.FakeRedis(decode_responses=True, server=fakeredis.FakeServer()))
+    store.seed_defaults()
+    legacy = {"id": "abcdefabcdef.mp3", "name": "Old chime", "content_type": "audio/mpeg", "audio": base64.b64encode(b"ID3-old").decode()}
+    store.redis.set("bell:sound", json.dumps(legacy))
+    store.migrate_legacy_bell()
+    store.migrate_legacy_bell()
+    assert store.bells() == [{"id": "abcdefabcdef.mp3", "name": "Old chime"}]
+    assert {s.bell_id for s in store.schedules()} == {"abcdefabcdef.mp3"}
+    assert store.bell_sound("abcdefabcdef.mp3").audio == b"ID3-old"
 
 
 def test_bell_only_breaks_ring_without_taking_songs(client):

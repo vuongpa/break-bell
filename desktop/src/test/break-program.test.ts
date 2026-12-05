@@ -13,8 +13,7 @@ const request: BreakRequest = {
   ],
   volume: 0.8,
   serverUrl: 'https://bell.example.com',
-  bellFile: null,
-  serverBell: null,
+  bell: null,
 };
 
 test('plays bell, announcement, then queued songs through the server player', async () => {
@@ -29,35 +28,26 @@ test('plays bell, announcement, then queued songs through the server player', as
   assert.equal(program.stopAfterMs, 600_000);
 });
 
-test('still rings when the voice service and custom bell fail', async () => {
+test('still rings when the voice service and the break bell fail', async () => {
   const composer = new BreakProgramComposer(
     '/app/bell.wav',
     { audioFor: async () => Promise.reject(new Error('TTS down')) },
     () => false,
   );
-  const { program, warnings } = await composer.compose({ ...request, bellFile: '/missing.mp3' });
+  const { program, warnings } = await composer.compose({ ...request, bell: '/data/bells/abc.mp3' });
   assert.deepEqual(program.tracks.map((t) => t.kind), ['bell', 'song', 'song']);
   assert.equal(program.tracks[0].url, 'file:///app/bell.wav');
-  assert.equal(warnings.length, 3);
+  assert.equal(warnings.length, 2);
 });
 
-test('rings the admin bell unless this computer picked its own', async () => {
+test('rings the bell the break picked once it is downloaded', async () => {
   const composer = new BreakProgramComposer('/app/bell.wav', { audioFor: async () => '/cache/msg.mp3' }, () => true);
-  const fromAdmin = await composer.compose({ ...request, serverBell: '/data/bells/abc.mp3' });
-  assert.equal(fromAdmin.program.tracks[0].url, 'file:///data/bells/abc.mp3');
-  const local = await composer.compose({ ...request, serverBell: '/data/bells/abc.mp3', bellFile: '/music/gong.mp3' });
-  assert.equal(local.program.tracks[0].url, 'file:///music/gong.mp3');
+  const { program } = await composer.compose({ ...request, bell: '/data/bells/abc.mp3' });
+  assert.equal(program.tracks[0].url, 'file:///data/bells/abc.mp3');
 });
 
-test('falls back to the built-in bell until the admin bell is downloaded', async () => {
-  const composer = new BreakProgramComposer('/app/bell.wav', { audioFor: async () => '/cache/msg.mp3' }, (path) => path !== '/data/bells/abc.mp3');
-  const { program } = await composer.compose({ ...request, serverBell: '/data/bells/abc.mp3' });
-  assert.equal(program.tracks[0].url, 'file:///app/bell.wav');
-});
-
-test('reads the admin bell from the server and from the saved copy', () => {
-  const fromServer = parseProgram({ settings: { bell_id: '0123456789ab.mp3', bell_name: 'Chime' } });
-  assert.deepEqual(fromServer.bell, { id: '0123456789ab.mp3', name: 'Chime' });
-  assert.deepEqual(parseProgram(JSON.parse(JSON.stringify(fromServer))).bell, fromServer.bell);
-  assert.equal(parseProgram({ settings: { bell_id: '../../etc/passwd' } }).bell, null);
+test('reads each break bell from the server and from the saved copy', () => {
+  const fromServer = parseProgram({ schedules: [{ id: 'a', time: '10:00', bell_id: '0123456789ab.mp3' }, { id: 'b', time: '15:00', bell_id: '../../etc/passwd' }] });
+  assert.deepEqual(fromServer.schedules.map((s) => s.bellId), ['0123456789ab.mp3', null]);
+  assert.deepEqual(parseProgram(JSON.parse(JSON.stringify(fromServer))).schedules, fromServer.schedules);
 });

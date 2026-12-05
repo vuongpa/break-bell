@@ -644,7 +644,7 @@
 
   .split-list > #add-break {
     order: -2;
-    justify-self: start;
+    justify-self: stretch;
   }
 
   .sidebar {
@@ -1017,4 +1017,20 @@
   .sidebar {
     mask-image: linear-gradient(to right, #000 85%, transparent);
   }
+}
+
+.bell-text {
+  display: grid;
+  min-width: 0;
+}
+
+.bell-text small {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.bell-pick .select {
+  flex: 1 1 220px;
+  max-width: 320px;
+  min-width: 0;
 }

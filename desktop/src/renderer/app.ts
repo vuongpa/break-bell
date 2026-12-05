@@ -1,5 +1,5 @@
 import type { BellApi, PlayerState, StatusView, SyncState, TrackKind, UpdateState } from '../shared/contract.js';
-import { byId, fileName, h } from './dom.js';
+import { byId, h } from './dom.js';
 import { SequentialPlayer } from './player.js';
 
 declare global {
@@ -209,35 +209,15 @@ function wirePairing(api: BellApi): void {
 function wirePreferences(api: BellApi): () => Promise<void> {
   const dialog = byId<HTMLDialogElement>('preferences');
   const form = byId<HTMLFormElement>('preferences-form');
-  const bellName = byId('bell-name');
-  const resetBell = byId('reset-bell');
-  let bellFile: string | null = null;
-  let serverBellName: string | null = null;
-  const fallbackName = () => (serverBellName ? `${serverBellName} (from admin)` : 'Built-in bell');
-  const setBell = (file: string | null) => {
-    bellFile = file;
-    markDirty(true);
-    bellName.textContent = file ? fileName(file) : fallbackName();
-    bellName.title = file ?? '';
-    resetBell.hidden = !file;
-    resetBell.textContent = serverBellName ? 'Use the admin bell' : 'Use the built-in bell';
-  };
   byId('open-preferences').addEventListener('click', async () => {
     const preferences = await api.preferences();
-    serverBellName = preferences.serverBellName;
     byId('app-version').textContent = preferences.version;
     showUpdate(preferences.update);
-    setBell(preferences.bellFile);
     (form.elements.namedItem('launch') as HTMLInputElement).checked = preferences.launchAtLogin;
     markDirty(false);
     api.reportSettingsOpen(true);
     dialog.showModal();
   });
-  byId('pick-bell').addEventListener('click', async () => {
-    const file = await api.pickBellFile();
-    if (file) setBell(file);
-  });
-  resetBell.addEventListener('click', () => setBell(null));
   byId('cancel-preferences').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => api.reportSettingsOpen(false));
   byId('unpair').addEventListener('click', async () => {
@@ -247,7 +227,7 @@ function wirePreferences(api: BellApi): () => Promise<void> {
   });
   (form.elements.namedItem('launch') as HTMLInputElement).addEventListener('change', () => markDirty(true));
   const save = async () => {
-    await api.savePreferences({ bellFile, launchAtLogin: (form.elements.namedItem('launch') as HTMLInputElement).checked });
+    await api.savePreferences({ launchAtLogin: (form.elements.namedItem('launch') as HTMLInputElement).checked });
     markDirty(false);
   };
   form.addEventListener('submit', async (event) => {

@@ -4,7 +4,7 @@ import { BellScheduler, breakInProgress, nextBreak, type Timetable } from '../do
 import type { BreakSchedule } from '../shared/contract';
 
 function schedule(id: string, time: string, extra: Partial<BreakSchedule> = {}): BreakSchedule {
-  return { id, label: id, time, weekdays: [1, 2, 3, 4, 5], enabled: true, message: '', durationMinutes: 10, music: true, ...extra };
+  return { id, label: id, time, weekdays: [1, 2, 3, 4, 5], enabled: true, message: '', durationMinutes: 10, music: true, bellId: null, ...extra };
 }
 
 const office: Timetable = { schedules: [schedule('morning', '10:00'), schedule('afternoon', '15:00')], holidays: [] };

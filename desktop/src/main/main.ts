@@ -37,9 +37,8 @@ class BreakBellApp implements PlayerController {
       queue: this.waitingSongs(),
       volume: this.sync.program.volume,
       serverUrl: this.store.settings.serverUrl,
-      bellFile: this.store.settings.bellFile,
-      serverBell: this.bells.ready(this.sync.program.bell),
     }),
+    this.bells,
     () => this.sync.now(),
     this.window,
     { announce: (title, body) => new Notification({ title, body, silent: true }).show() },
@@ -56,7 +55,7 @@ class BreakBellApp implements PlayerController {
   });
   private editingSettings = false;
   private tray: Tray | null = null;
-  private bellWarned = '';
+  private readonly bellWarned = new Set<string>();
   private heartbeat: NodeJS.Timeout | null = null;
   private player: PlayerState = { playing: false, label: '', title: '', kind: null };
 
@@ -68,7 +67,7 @@ class BreakBellApp implements PlayerController {
     this.sync.subscribe(() => {
       void this.reporter.flush();
       this.prepareAnnouncements();
-      this.fetchServerBell();
+      this.fetchBells();
       this.publish();
     });
     this.sync.start();
@@ -113,12 +112,11 @@ class BreakBellApp implements PlayerController {
   }
 
   preferences(): PreferencesView {
-    const { bellFile, launchAtLogin } = this.store.settings;
-    return { bellFile, launchAtLogin, serverBellName: this.sync.program.bell?.name ?? null, version: app.getVersion(), update: this.updater.state };
+    return { launchAtLogin: this.store.settings.launchAtLogin, version: app.getVersion(), update: this.updater.state };
   }
 
   savePreferences(value: LocalPreferences): PreferencesView {
-    const saved = this.store.save({ ...this.store.settings, bellFile: value.bellFile, launchAtLogin: value.launchAtLogin });
+    const saved = this.store.save({ ...this.store.settings, launchAtLogin: value.launchAtLogin });
     this.launcher.apply(saved.launchAtLogin);
     return this.preferences();
   }
@@ -142,7 +140,7 @@ class BreakBellApp implements PlayerController {
 
   async rehearse(): Promise<void> {
     const source = this.rehearsalSource();
-    await this.coordinator.rehearse(source?.label ?? 'Break', source?.message ?? '');
+    await this.coordinator.rehearse(source?.label ?? 'Break', source?.message ?? '', source?.bellId ?? null);
   }
 
   private rehearsalSource() {
@@ -202,13 +200,15 @@ class BreakBellApp implements PlayerController {
     this.refreshTray();
   }
 
-  private fetchServerBell(): void {
-    const bell = this.sync.program.bell;
-    this.bells.fetch(bell).catch((error: Error) => {
-      if (!bell || this.bellWarned === bell.id) return;
-      this.bellWarned = bell.id;
-      this.window.warn(`Couldn't download the bell "${bell.name}", using the built-in one: ${error.message}`);
-    });
+  private fetchBells(): void {
+    const ids = new Set(this.sync.program.schedules.map((s) => s.bellId).filter((id): id is string => id !== null));
+    for (const id of ids) {
+      this.bells.fetch(id).catch((error: Error) => {
+        if (this.bellWarned.has(id)) return;
+        this.bellWarned.add(id);
+        this.window.warn(`Couldn't download a bell, using the built-in one: ${error.message}`);
+      });
+    }
   }
 
   private prepareAnnouncements(): void {

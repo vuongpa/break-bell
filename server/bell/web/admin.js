@@ -276,7 +276,7 @@ function renderBreaks() {
             'data-testid': `break-${s.id}`,
           },
           h('span', { className: 'at' }, s.time),
-          h('span', { className: 'what' }, s.label, h('small', {}, s.music === false ? icon('bell') : null, s.enabled ? `${s.music === false ? 'Bell only' : `${s.duration_minutes} min`} · ${describeDays(s.weekdays)}` : 'Off', s.message ? '' : h('span', { className: 'warn' }, ' · no announcement'))),
+          h('span', { className: 'what' }, s.label, h('small', {}, s.music === false ? icon('bell') : null, s.enabled ? `${s.music === false ? 'Bell only' : `${s.duration_minutes} min`} · ${describeDays(s.weekdays)}${s.bell_id ? ` · ${bellName(s.bell_id)}` : ''}` : 'Off', s.message ? '' : h('span', { className: 'warn' }, ' · no\u00a0announcement'))),
         ),
       ),
     ),
@@ -309,7 +309,7 @@ function toggleKind(form) {
 }
 
 function renderBreakForm(schedule) {
-  const value = schedule ?? { id: 'new', label: 'Break', time: '10:00', duration_minutes: 10, weekdays: [1, 2, 3, 4, 5], enabled: true, message: '', music: true };
+  const value = schedule ?? { id: 'new', label: 'Break', time: '10:00', duration_minutes: 10, weekdays: [1, 2, 3, 4, 5], enabled: true, message: '', music: true, bell_id: '' };
   const form = byId('break-form');
   const voice = h('p', { className: 'note' });
   const preview = h('audio', { controls: false });
@@ -345,6 +345,22 @@ function renderBreakForm(schedule) {
       ),
     ),
     h(
+      'div',
+      { className: 'field' },
+      h('span', { id: 'break-bell-label' }, 'Bell'),
+      h(
+        'div',
+        { className: 'inline bell-pick' },
+        h(
+          'select',
+          { className: 'select', id: 'break-bell', name: 'bell_id', 'aria-labelledby': 'break-bell-label', 'data-testid': 'break-bell' },
+          [BUILT_IN_BELL, ...board.bells].map((b) => h('option', { value: b.id, selected: (value.bell_id || '') === b.id }, b.name)),
+        ),
+        h('button', { type: 'button', className: 'button quiet', onclick: (event) => playBell(event.currentTarget, form.bell_id.value) }, 'Play bell'),
+      ),
+      board.bells.length ? null : h('small', { className: 'muted' }, 'Add more bell sounds in Sound.'),
+    ),
+    h(
       'label',
       { className: 'field' },
       h('span', {}, `Announcement read after the bell, in ${voiceName(board.settings.voice)}`),
@@ -353,7 +369,7 @@ function renderBreakForm(schedule) {
     h(
       'div',
       { className: 'inline' },
-      h('button', { type: 'button', className: 'button quiet', onclick: (event) => listen(event.currentTarget, form.message.value, voice, preview, board.settings.voice) }, 'Listen'),
+      h('button', { type: 'button', className: 'button quiet', onclick: (event) => listen(event.currentTarget, form.message.value, voice, preview, board.settings.voice) }, 'Play announcement'),
       voice,
       preview,
     ),
@@ -382,6 +398,7 @@ function renderBreakForm(schedule) {
           message: form.message.value,
           enabled: form.enabled.checked,
           music: form.kind.value !== 'bell',
+          bell_id: form.bell_id.value,
         },
       });
       selectedBreak = saved.id;
@@ -473,12 +490,12 @@ function renderSound() {
   const volume = byId('volume');
   if (document.activeElement !== volume) volume.value = board.settings.volume;
   byId('volume-out').textContent = `${Math.round(Number(volume.value) * 100)}%`;
-  byId('sound-conclusion').replaceChildren('Announcements read in ', h('span', { className: 'pen' }, voiceName(board.settings.voice)));
+  const count = board.bells.length + 1;
+  byId('sound-conclusion').replaceChildren(h('span', { className: 'pen' }, `${count} bell${count === 1 ? '' : 's'}`), ', one voice');
   const withMessage = board.schedules.filter((s) => s.message).length;
-  const bell = `Bell: ${board.settings.bell_id ? board.settings.bell_name : 'Built-in'}`;
-  byId('sound-sub').textContent = withMessage
-    ? `${bell} · ${withMessage} of ${board.schedules.length} breaks have an announcement · same on every player`
-    : `${bell} · No break has an announcement yet. Add one in Breaks.`;
+  byId('sound-sub').textContent = 'Each break picks its bell in Breaks · same on every player';
+  const announced = withMessage ? `${withMessage} of ${board.schedules.length} breaks have an announcement.` : 'No break has an announcement yet.';
+  byId('voice-now').replaceChildren('Announcements and notes are read in ', h('span', { className: 'pen' }, voiceName(board.settings.voice)), `. ${announced}`);
   renderBell();
   renderVoices();
 }
@@ -574,33 +591,50 @@ function bellState(text, tone = '') {
   state.textContent = text;
 }
 
+const BUILT_IN_BELL = { id: '', name: 'Built-in bell' };
+
+const bellName = (id) => (board.bells.find((b) => b.id === id) ?? BUILT_IN_BELL).name;
+
+const bellUsers = (id) => board.schedules.filter((s) => (s.bell_id || '') === id).map((s) => s.label);
+
+function bellUse(id) {
+  const users = bellUsers(id);
+  const rings = users.length ? `Rings at ${users.join(', ')}` : 'Not used by any break';
+  return id ? rings : `${rings} · takes over when a bell is deleted`;
+}
+
+function bellRow(bell) {
+  const builtIn = !bell.id;
+  return h(
+    'li',
+    { className: 'voice', 'data-testid': builtIn ? 'bell-built-in' : `bell-${bell.id}` },
+    h(
+      'div',
+      { className: 'voice-pick bell-now' },
+      h('span', { className: 'plus' }, icon('bell')),
+      h('span', { className: 'bell-text' }, h('span', { className: 'voice-name' }, bell.name), h('small', { className: 'muted' }, bellUse(bell.id))),
+    ),
+    h('button', { type: 'button', className: 'icon-button', title: `Play ${bell.name}`, 'aria-label': `Play ${bell.name}`, onclick: (event) => playBell(event.currentTarget, bell.id) }, icon('play')),
+    builtIn ? h('span') : h('button', { type: 'button', className: 'icon-button', title: `Delete ${bell.name}`, 'aria-label': `Delete ${bell.name}`, onclick: (event) => removeBell(bell, event.currentTarget) }, icon('close')),
+  );
+}
+
 function renderBell() {
-  const custom = Boolean(board.settings.bell_id);
-  const name = custom ? board.settings.bell_name : 'Built-in bell';
   const file = h('input', { type: 'file', accept: 'audio/*', className: 'visually-hidden', id: 'bell-file', 'data-testid': 'bell-file', onchange: () => uploadBell(file, pick) });
   const pick = h(
     'label',
     { className: 'voice-pick', htmlFor: 'bell-file' },
     h('span', { className: 'plus' }, icon('upload')),
-    h('span', {}, custom ? 'Replace with another sound file' : 'Use your own sound file'),
+    h('span', {}, 'Add a bell sound'),
     h('span', { className: 'tag hint' }, 'MP3, WAV or M4A · up to 2 MB'),
   );
-  byId('bell').replaceChildren(
-    h(
-      'li',
-      { className: 'voice', 'data-testid': 'bell-current' },
-      h('div', { className: 'voice-pick bell-now' }, h('span', { className: 'plus' }, icon('bell')), h('span', { className: 'voice-name' }, name), h('span', { className: 'tag' }, custom ? 'Uploaded' : 'Default')),
-      h('button', { type: 'button', className: 'icon-button', title: `Play ${name}`, 'aria-label': `Play ${name}`, onclick: (event) => playBell(event.currentTarget) }, icon('play')),
-      custom ? h('button', { type: 'button', className: 'icon-button', title: 'Delete it and go back to the built-in bell', 'aria-label': 'Delete it and go back to the built-in bell', onclick: (event) => resetBell(event.currentTarget) }, icon('close')) : h('span'),
-    ),
-    h('li', { className: 'voice add' }, file, pick),
-  );
+  byId('bell').replaceChildren(...[BUILT_IN_BELL, ...board.bells].map(bellRow), h('li', { className: 'voice add' }, file, pick));
 }
 
-async function playBell(button) {
+async function playBell(button, id) {
   const audio = byId('bell-audio');
   if (!audio.paused) audio.pause();
-  audio.src = board.settings.bell_id ? `/api/admin/bell?v=${encodeURIComponent(board.settings.bell_id)}` : '/bell.wav';
+  audio.src = id ? `/api/admin/bells/${encodeURIComponent(id)}` : '/bell.wav';
   try {
     await busy(button, () => audio.play());
     markPlaying(button, audio);
@@ -621,9 +655,9 @@ async function uploadBell(input, label) {
   bellState(`Uploading ${chosen.name}…`);
   label.classList.add('busy');
   try {
-    const saved = await api('/api/admin/bell', { method: 'PUT', body });
+    const saved = await api('/api/admin/bells', { method: 'POST', body });
     await refresh();
-    bellState(`Players switch to ${saved.name} within a minute, except ones with their own file in the app.`, 'ok');
+    bellState(`Added ${saved.name}. Pick it for a break in Breaks.`, 'ok');
   } catch (error) {
     bellState(error.message, 'bad');
   } finally {
@@ -631,9 +665,11 @@ async function uploadBell(input, label) {
   }
 }
 
-async function resetBell(button) {
-  if (!confirm(`Delete “${board.settings.bell_name}” and go back to the built-in bell?`)) return;
-  await mutate(() => api('/api/admin/bell', { method: 'DELETE' }), 'Players go back to the built-in bell', button);
+async function removeBell(bell, button) {
+  const users = bellUsers(bell.id);
+  const note = users.length ? ` ${users.join(', ')} will ring the built-in bell.` : '';
+  if (!confirm(`Delete “${bell.name}”?${note}`)) return;
+  await mutate(() => api(`/api/admin/bells/${encodeURIComponent(bell.id)}`, { method: 'DELETE' }), `Deleted ${bell.name}`, button);
   bellState('');
 }
 

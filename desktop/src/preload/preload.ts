@@ -8,7 +8,6 @@ const api: BellApi = {
   unpair: () => ipcRenderer.invoke(Channel.Unpair),
   preferences: () => ipcRenderer.invoke(Channel.Preferences),
   savePreferences: (preferences) => ipcRenderer.invoke(Channel.SavePreferences, preferences),
-  pickBellFile: () => ipcRenderer.invoke(Channel.PickBell),
   syncNow: () => ipcRenderer.invoke(Channel.SyncNow),
   checkUpdate: () => ipcRenderer.invoke(Channel.CheckUpdate),
   installUpdate: () => ipcRenderer.invoke(Channel.InstallUpdate),

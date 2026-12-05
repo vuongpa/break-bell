@@ -17,7 +17,8 @@ An office break bell. At each break, every player computer rings the bell togeth
 - **Shared schedule and queue.** All players follow one schedule and one queue. When a song starts on one player, it leaves the queue once, so no player repeats it.
 - **Works offline.** Players correct for clock drift and keep the last schedule. They still ring on time when the network is down.
 - **Spoken announcements.** Each break can have an announcement. Each song can have a dedication, read as "Lời nhắn của <name>: <note>" before the song. Players prepare the speech ahead of time and cache it.
-- **Sound settings for every player.** The admin page sets the volume, the voice, and the bell sound. Admins can also upload a voice sample to clone a voice, or a custom bell file.
+- **Bell library.** Admins upload bell sounds on the **Sound** page, and each break picks the bell it rings. Deleting a bell sends its breaks back to the built-in bell.
+- **Sound settings for every player.** The admin page sets the volume and the voice. Admins can also upload a voice sample to clone a voice.
 - **Bell-only times.** Mark a time such as the start or end of work as *Bell only*. Players ring the bell and read the announcement, but play no music and leave the queue untouched.
 - **Days off.** On days marked as off, the bell doesn't ring.
 - **Auto-update on Windows.** Installed players check for a new release every hour. They install it when no break is on.
@@ -36,7 +37,6 @@ An office break bell. At each break, every player computer rings the bell togeth
 
 Choose **Settings** in the app to:
 
-- pick a bell file for this computer only,
 - start the app with the computer,
 - check for updates,
 - disconnect the player.

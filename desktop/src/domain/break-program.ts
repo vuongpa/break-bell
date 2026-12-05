@@ -22,8 +22,7 @@ export interface BreakRequest {
   queue: readonly SongRequest[];
   volume: number;
   serverUrl: string;
-  bellFile: string | null;
-  serverBell: string | null;
+  bell: string | null;
 }
 
 export function embedUrl(serverUrl: string, videoId: string, volume: number): string {
@@ -39,7 +38,7 @@ export class BreakProgramComposer {
 
   async compose(request: BreakRequest): Promise<ComposedBreak> {
     const warnings: string[] = [];
-    const tracks: Track[] = [this.bell(request.bellFile, request.serverBell, warnings)];
+    const tracks: Track[] = [this.bell(request.bell)];
 
     if (request.message) {
       try {
@@ -74,10 +73,8 @@ export class BreakProgramComposer {
     };
   }
 
-  private bell(bellFile: string | null, serverBell: string | null, warnings: string[]): Track {
-    if (bellFile && this.fileExists(bellFile)) return { kind: 'bell', title: 'Bell', url: pathToFileURL(bellFile).href };
-    if (bellFile) warnings.push(`Couldn't find the bell file, using the default bell: ${bellFile}`);
-    const fallback = serverBell && this.fileExists(serverBell) ? serverBell : this.defaultBell;
-    return { kind: 'bell', title: 'Bell', url: pathToFileURL(fallback).href };
+  private bell(path: string | null): Track {
+    const file = path && this.fileExists(path) ? path : this.defaultBell;
+    return { kind: 'bell', title: 'Bell', url: pathToFileURL(file).href };
   }
 }

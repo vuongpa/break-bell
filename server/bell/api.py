@@ -13,9 +13,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .data_service import BellDataService, bell_data
-from .domain import MAX_BELL_BYTES, MAX_MESSAGE, Device, Holiday, Schedule, Settings, ValidationError
+from .domain import MAX_BELL_BYTES, MAX_MESSAGE, Device, Holiday, Settings, ValidationError
 from .gateways import SpeechUnavailable, TextToSpeechGateway, YouTubeOEmbedGateway
-from .services import BellSoundService, BoardService, DeviceService, SongOrderService, utcnow
+from .services import BellLibraryService, BoardService, DeviceService, ScheduleService, SongOrderService, utcnow
 
 ADMIN_COOKIE = "bell_admin"
 WEB = Path(__file__).with_name("web")
@@ -152,9 +152,7 @@ def admin_board(store: Data) -> dict:
 
 @admin.put("/schedules/{schedule_id}")
 def save_schedule(schedule_id: str, body: dict, store: Data) -> dict:
-    schedule = Schedule.parse(body, None if schedule_id == "new" else schedule_id)
-    store.save_schedule(schedule)
-    return schedule.to_dict()
+    return ScheduleService(store).save(body, None if schedule_id == "new" else schedule_id).to_dict()
 
 
 @admin.delete("/schedules/{schedule_id}")
@@ -234,28 +232,28 @@ async def delete_voice(voice_id: str, store: Data) -> dict:
     return {"ok": True}
 
 
-def bell_response(store: BellDataService) -> Response:
-    sound = BellSoundService(store).current()
+def bell_response(store: BellDataService, bell_id: str) -> Response:
+    sound = BellLibraryService(store).sound(bell_id)
     if not sound:
-        raise HTTPException(404, "No custom bell, players use the built-in one")
+        raise HTTPException(404, "That bell was removed")
     return Response(sound.audio, media_type=sound.content_type, headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
-@admin.get("/bell")
-def admin_bell(store: Data) -> Response:
-    return bell_response(store)
+@admin.get("/bells/{bell_id}")
+def admin_bell(bell_id: str, store: Data) -> Response:
+    return bell_response(store, bell_id)
 
 
-@admin.put("/bell")
-async def replace_bell(file: Annotated[UploadFile, File()], store: Data) -> dict:
+@admin.post("/bells", status_code=201)
+async def add_bell(file: Annotated[UploadFile, File()], store: Data) -> dict:
     audio = await file.read(MAX_BELL_BYTES + 1)
-    sound = BellSoundService(store).replace(file.filename or "", file.content_type or "", audio)
+    sound = BellLibraryService(store).add(file.filename or "", file.content_type or "", audio)
     return {"id": sound.id, "name": sound.name}
 
 
-@admin.delete("/bell")
-def reset_bell(store: Data) -> dict:
-    BellSoundService(store).reset()
+@admin.delete("/bells/{bell_id}")
+def remove_bell(bell_id: str, store: Data) -> dict:
+    BellLibraryService(store).remove(bell_id)
     return {"ok": True}
 
 
@@ -307,9 +305,9 @@ def played(body: PlayedBody, store: Data, me: Annotated[Device, Depends(require_
     return {"claimed": DeviceService(store).played(me, body.request_id, body.schedule_id, body.starts_on)}
 
 
-@device.get("/bell")
-def device_bell(store: Data, me: Annotated[Device, Depends(require_device)]) -> Response:
-    return bell_response(store)
+@device.get("/bells/{bell_id}")
+def device_bell(bell_id: str, store: Data, me: Annotated[Device, Depends(require_device)]) -> Response:
+    return bell_response(store, bell_id)
 
 
 @device.post("/speech")

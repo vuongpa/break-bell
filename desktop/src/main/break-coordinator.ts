@@ -13,7 +13,19 @@ export interface Announcer {
   announce(title: string, body: string): void;
 }
 
-type Context = Omit<BreakRequest, 'label' | 'message' | 'stopAfterMs'>;
+type Context = Omit<BreakRequest, 'label' | 'message' | 'stopAfterMs' | 'bell'>;
+
+export interface BellFiles {
+  ready(bellId: string | null): string | null;
+}
+
+interface Cue {
+  label: string;
+  message: string;
+  bellId: string | null;
+  stopAfterMs: number | null;
+  music: boolean;
+}
 
 export class BreakCoordinator {
   private session: BreakOccurrence | null = null;
@@ -21,6 +33,7 @@ export class BreakCoordinator {
   constructor(
     private readonly composer: BreakProgramComposer,
     private readonly context: () => Context,
+    private readonly bells: BellFiles,
     private readonly now: () => Date,
     private readonly player: PlayerOutput,
     private readonly announcer: Announcer,
@@ -28,20 +41,21 @@ export class BreakCoordinator {
   ) {}
 
   async ring(due: BreakOccurrence): Promise<void> {
-    if (!due.schedule.music) {
+    const { label, message, bellId, music } = due.schedule;
+    if (!music) {
       this.session = null;
-      await this.play(due.schedule.label, due.schedule.message, null, false);
-      this.announcer.announce(due.schedule.label, due.schedule.message || 'Bell');
+      await this.play({ label, message, bellId, stopAfterMs: null, music: false });
+      this.announcer.announce(label, message || 'Bell');
       return;
     }
     this.session = due;
-    await this.play(due.schedule.label, due.schedule.message, due.endsAt.getTime() - this.now().getTime());
+    await this.play({ label, message, bellId, stopAfterMs: due.endsAt.getTime() - this.now().getTime(), music: true });
     this.announcer.announce(due.schedule.label, `Break until ${due.endsAt.toTimeString().slice(0, 5)}`);
   }
 
-  async rehearse(label: string, message: string): Promise<void> {
+  async rehearse(label: string, message: string, bellId: string | null): Promise<void> {
     this.session = null;
-    await this.play(`Test: ${label}`, message, 60_000);
+    await this.play({ label: `Test: ${label}`, message, bellId, stopAfterMs: 60_000, music: true });
   }
 
   songStarted(requestId: string): void {
@@ -53,9 +67,16 @@ export class BreakCoordinator {
     this.player.stop();
   }
 
-  private async play(label: string, message: string, stopAfterMs: number | null, music = true): Promise<void> {
+  private async play(cue: Cue): Promise<void> {
     const context = this.context();
-    const { program, warnings } = await this.composer.compose({ ...context, queue: music ? context.queue : [], label, message, stopAfterMs });
+    const { program, warnings } = await this.composer.compose({
+      ...context,
+      queue: cue.music ? context.queue : [],
+      label: cue.label,
+      message: cue.message,
+      stopAfterMs: cue.stopAfterMs,
+      bell: this.bells.ready(cue.bellId),
+    });
     this.player.play(program);
     for (const warning of warnings) {
       this.player.warn(warning);

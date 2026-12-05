@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from typing import Protocol
 
@@ -12,6 +13,7 @@ from .domain import (
     MAX_REQUESTER,
     BellSound,
     Device,
+    Schedule,
     SongRequest,
     ValidationError,
     clean,
@@ -90,6 +92,7 @@ class BoardService:
         board["holidays"] = [h.to_dict() for h in snap.holidays]
         board["devices"] = [d.public_dict(now, OFFLINE_AFTER) for d in snap.devices]
         board["settings"] = snap.settings.to_dict()
+        board["bells"] = snap.bells
         board["history"] = snap.history
         return board
 
@@ -182,21 +185,30 @@ class DeviceService:
 
 
 
-class BellSoundService:
+class BellLibraryService:
     def __init__(self, data: BellDataService) -> None:
         self.data = data
 
-    def current(self) -> BellSound | None:
-        return self.data.bell_sound()
+    def sound(self, bell_id: str) -> BellSound | None:
+        return self.data.bell_sound(bell_id)
 
-    def replace(self, filename: str, content_type: str, audio: bytes) -> BellSound:
+    def add(self, filename: str, content_type: str, audio: bytes) -> BellSound:
         sound = BellSound.parse(filename, content_type, audio)
-        settings = self.data.settings()
-        settings.bell_id, settings.bell_name = sound.id, sound.name
-        self.data.replace_bell_sound(sound, settings)
+        self.data.add_bell(sound)
         return sound
 
-    def reset(self) -> None:
-        settings = self.data.settings()
-        settings.bell_id, settings.bell_name = "", ""
-        self.data.replace_bell_sound(None, settings)
+    def remove(self, bell_id: str) -> None:
+        using = [replace(s, bell_id="") for s in self.data.schedules() if s.bell_id == bell_id]
+        self.data.delete_bell(bell_id, using)
+
+
+class ScheduleService:
+    def __init__(self, data: BellDataService) -> None:
+        self.data = data
+
+    def save(self, raw: dict, schedule_id: str | None) -> Schedule:
+        schedule = Schedule.parse(raw, schedule_id)
+        if schedule.bell_id and not self.data.has_bell(schedule.bell_id):
+            raise ValidationError("That bell was removed. Pick another one")
+        self.data.save_schedule(schedule)
+        return schedule

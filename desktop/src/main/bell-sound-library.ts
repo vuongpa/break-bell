@@ -1,10 +1,9 @@
 import { existsSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ServerBell } from '../shared/contract';
 
 export interface BellSoundSource {
-  bellSound(): Promise<Buffer>;
+  bellSound(bellId: string): Promise<Buffer>;
 }
 
 export class BellSoundLibrary {
@@ -15,23 +14,22 @@ export class BellSoundLibrary {
     private readonly source: BellSoundSource,
   ) {}
 
-  ready(bell: ServerBell | null): string | null {
-    if (!bell) return null;
-    const path = this.pathFor(bell);
+  ready(bellId: string | null): string | null {
+    if (!bellId) return null;
+    const path = this.pathFor(bellId);
     return existsSync(path) ? path : null;
   }
 
-  fetch(bell: ServerBell | null): Promise<string | null> {
-    if (!bell) return Promise.resolve(null);
-    const path = this.pathFor(bell);
+  fetch(bellId: string): Promise<string> {
+    const path = this.pathFor(bellId);
     if (existsSync(path)) return Promise.resolve(path);
-    const inflight = this.pending.get(path) ?? this.download(path).finally(() => this.pending.delete(path));
+    const inflight = this.pending.get(path) ?? this.download(bellId, path).finally(() => this.pending.delete(path));
     this.pending.set(path, inflight);
     return inflight;
   }
 
-  private async download(path: string): Promise<string> {
-    const audio = await this.source.bellSound();
+  private async download(bellId: string, path: string): Promise<string> {
+    const audio = await this.source.bellSound(bellId);
     await mkdir(this.directory, { recursive: true });
     const temporary = `${path}.${process.pid}.tmp`;
     await writeFile(temporary, audio);
@@ -39,7 +37,7 @@ export class BellSoundLibrary {
     return path;
   }
 
-  private pathFor(bell: ServerBell): string {
-    return join(this.directory, bell.id);
+  private pathFor(bellId: string): string {
+    return join(this.directory, bellId);
   }
 }

@@ -1,8 +1,7 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron';
+import { ipcMain } from 'electron';
 import { Channel } from '../shared/channels';
 import type { LocalPreferences, PlayerState, PreferencesView, StatusView, UpdateState } from '../shared/contract';
 
-const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac', 'opus', 'webm'];
 
 export interface PlayerController {
   status(): StatusView;
@@ -31,17 +30,6 @@ export function registerIpcHandlers(controller: PlayerController): void {
   ipcMain.handle(Channel.InstallUpdate, () => controller.installUpdate());
   ipcMain.handle(Channel.Rehearse, () => controller.rehearse());
   ipcMain.handle(Channel.Stop, () => controller.stop());
-
-  ipcMain.handle(Channel.PickBell, async (event) => {
-    const owner = BrowserWindow.fromWebContents(event.sender);
-    const options: Electron.OpenDialogOptions = {
-      title: 'Choose a bell sound',
-      properties: ['openFile'],
-      filters: [{ name: 'Audio', extensions: AUDIO_EXTENSIONS }],
-    };
-    const result = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
-    return result.canceled ? null : (result.filePaths[0] ?? null);
-  });
 
   ipcMain.on(Channel.SettingsOpen, (_event, open: unknown) => controller.settingsOpen(open === true));
   ipcMain.on(Channel.PlayerState, (_event, state: PlayerState) => controller.playerChanged(state));

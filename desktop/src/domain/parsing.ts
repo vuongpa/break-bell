@@ -1,4 +1,4 @@
-import type { BreakSchedule, Program, ServerBell, Settings, SongRequest, Weekday } from '../shared/contract';
+import type { BreakSchedule, Program, Settings, SongRequest, Weekday } from '../shared/contract';
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -9,11 +9,10 @@ export const DEFAULT_SETTINGS: Settings = {
   serverUrl: '',
   deviceToken: '',
   deviceName: '',
-  bellFile: null,
   launchAtLogin: true,
 };
 
-export const EMPTY_PROGRAM: Program = { schedules: [], holidays: [], queue: [], volume: 0.9, voice: '', bell: null };
+export const EMPTY_PROGRAM: Program = { schedules: [], holidays: [], queue: [], volume: 0.9, voice: '' };
 
 type Raw = Record<string, unknown>;
 
@@ -41,7 +40,6 @@ export function parseSettings(value: unknown): Settings {
     serverUrl: normalizeServerUrl(text(raw.serverUrl)),
     deviceToken: text(raw.deviceToken).trim(),
     deviceName: text(raw.deviceName),
-    bellFile: text(raw.bellFile) || null,
     launchAtLogin: raw.launchAtLogin !== false,
   };
 }
@@ -63,6 +61,7 @@ function parseSchedule(value: unknown): BreakSchedule | null {
     message: text(raw.message).trim(),
     durationMinutes: Math.round(clamp(raw.duration_minutes ?? raw.durationMinutes, 0, 240, 10)),
     music: raw.music !== false,
+    bellId: bellId(raw.bell_id ?? raw.bellId),
   };
 }
 
@@ -80,11 +79,9 @@ function parseSong(value: unknown): SongRequest | null {
   };
 }
 
-function parseBell(raw: Raw): ServerBell | null {
-  const settings = record(raw.settings);
-  const cached = record(raw.bell);
-  const id = text(settings.bell_id ?? cached.id);
-  return BELL_ID_PATTERN.test(id) ? { id, name: text(settings.bell_name ?? cached.name) || 'Custom bell' } : null;
+function bellId(value: unknown): string | null {
+  const id = text(value);
+  return BELL_ID_PATTERN.test(id) ? id : null;
 }
 
 export function parseProgram(value: unknown): Program {
@@ -100,6 +97,5 @@ export function parseProgram(value: unknown): Program {
     queue: list(raw.queue, parseSong),
     volume: clamp(record(raw.settings).volume ?? raw.volume, 0, 1, EMPTY_PROGRAM.volume),
     voice: text(record(raw.settings).voice ?? raw.voice),
-    bell: parseBell(raw),
   };
 }

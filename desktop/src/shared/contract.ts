@@ -9,6 +9,7 @@ export interface BreakSchedule {
   message: string;
   durationMinutes: number;
   music: boolean;
+  bellId: string | null;
 }
 
 export interface SongRequest {
@@ -25,19 +26,12 @@ export interface Program {
   queue: SongRequest[];
   volume: number;
   voice: string;
-  bell: ServerBell | null;
-}
-
-export interface ServerBell {
-  id: string;
-  name: string;
 }
 
 export interface Settings {
   serverUrl: string;
   deviceToken: string;
   deviceName: string;
-  bellFile: string | null;
   launchAtLogin: boolean;
 }
 
@@ -90,12 +84,10 @@ export type UpdateState =
   | { state: 'failed'; reason: string };
 
 export interface LocalPreferences {
-  bellFile: string | null;
   launchAtLogin: boolean;
 }
 
 export interface PreferencesView extends LocalPreferences {
-  serverBellName: string | null;
   version: string;
   update: UpdateState;
 }
@@ -106,7 +98,6 @@ export interface BellApi {
   unpair(): Promise<StatusView>;
   preferences(): Promise<PreferencesView>;
   savePreferences(preferences: LocalPreferences): Promise<PreferencesView>;
-  pickBellFile(): Promise<string | null>;
   syncNow(): Promise<StatusView>;
   checkUpdate(): Promise<UpdateState>;
   installUpdate(): Promise<void>;

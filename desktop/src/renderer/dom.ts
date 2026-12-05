@@ -23,8 +23,3 @@ export function byId<T extends HTMLElement>(id: string): T {
   if (!element) throw new Error(`Missing #${id}`);
   return element as T;
 }
-
-export function fileName(path: string): string {
-  const name = path.split(/[\\/]/).pop() ?? path;
-  return name.replace(/\.[^.]+$/, '');
-}

@@ -3,7 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import os
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from datetime import datetime
 
 import redis
@@ -23,8 +23,14 @@ KEYS = {
     "requests": "bell:requests",
     "history": "bell:history",
     "seeded": "bell:seeded",
-    "bell": "bell:sound",
+    "bells": "bell:bells",
+    "legacy_bell": "bell:sound",
 }
+
+
+def bell_audio_key(bell_id: str) -> str:
+    return f"bell:audio:{bell_id}"
+
 
 
 def _load(cls, raw: str | bytes | None):
@@ -33,6 +39,10 @@ def _load(cls, raw: str | bytes | None):
     data = json.loads(raw)
     known = {f.name for f in fields(cls)}
     return cls(**{k: v for k, v in data.items() if k in known})
+
+
+def _bell_list(raw: list) -> list[dict]:
+    return sorted(({"id": b["id"], "name": b["name"]} for b in map(json.loads, raw)), key=lambda b: b["name"].lower())
 
 
 def _dump(item) -> str:
@@ -47,6 +57,7 @@ class Snapshot:
     devices: list[Device]
     queue: list[SongRequest]
     history: list[dict]
+    bells: list[dict]
 
 
 class BellDataService:
@@ -64,22 +75,47 @@ class BellDataService:
     def save_settings(self, settings: Settings) -> None:
         self.redis.set(KEYS["settings"], _dump(settings))
 
-    def bell_sound(self) -> BellSound | None:
-        raw = self.redis.get(KEYS["bell"])
-        if raw is None:
-            return None
-        data = json.loads(raw)
-        return BellSound(data["id"], data["name"], data["content_type"], base64.b64decode(data["audio"]))
+    def bells(self) -> list[dict]:
+        return _bell_list(self.redis.hvals(KEYS["bells"]))
 
-    def replace_bell_sound(self, sound: BellSound | None, settings: Settings) -> None:
+    def has_bell(self, bell_id: str) -> bool:
+        return bool(self.redis.hexists(KEYS["bells"], bell_id))
+
+    def bell_sound(self, bell_id: str) -> BellSound | None:
+        pipe = self.redis.pipeline(transaction=False)
+        pipe.hget(KEYS["bells"], bell_id)
+        pipe.get(bell_audio_key(bell_id))
+        meta, audio = pipe.execute()
+        if meta is None or audio is None:
+            return None
+        info = json.loads(meta)
+        return BellSound(info["id"], info["name"], info["content_type"], base64.b64decode(audio))
+
+    def add_bell(self, sound: BellSound, schedules: list[Schedule] = ()) -> None:
         pipe = self.redis.pipeline()
-        if sound:
-            payload = {"id": sound.id, "name": sound.name, "content_type": sound.content_type, "audio": base64.b64encode(sound.audio).decode()}
-            pipe.set(KEYS["bell"], json.dumps(payload))
-        else:
-            pipe.delete(KEYS["bell"])
-        pipe.set(KEYS["settings"], _dump(settings))
+        pipe.set(bell_audio_key(sound.id), base64.b64encode(sound.audio).decode())
+        pipe.hset(KEYS["bells"], sound.id, json.dumps(sound.info(), ensure_ascii=False))
+        for schedule in schedules:
+            pipe.hset(KEYS["schedules"], schedule.id, _dump(schedule))
         pipe.execute()
+
+    def delete_bell(self, bell_id: str, schedules: list[Schedule]) -> None:
+        pipe = self.redis.pipeline()
+        pipe.hdel(KEYS["bells"], bell_id)
+        pipe.delete(bell_audio_key(bell_id))
+        for schedule in schedules:
+            pipe.hset(KEYS["schedules"], schedule.id, _dump(schedule))
+        pipe.execute()
+
+    def migrate_legacy_bell(self) -> None:
+        raw = self.redis.get(KEYS["legacy_bell"])
+        if raw is None:
+            return
+        data = json.loads(raw)
+        sound = BellSound(data["id"], data["name"], data["content_type"], base64.b64decode(data["audio"]))
+        schedules = [replace(s, bell_id=sound.id) for s in self.schedules() if not s.bell_id]
+        self.add_bell(sound, schedules)
+        self.redis.delete(KEYS["legacy_bell"])
 
     def schedules(self) -> list[Schedule]:
         items = [_load(Schedule, raw) for raw in self.redis.hvals(KEYS["schedules"])]
@@ -194,7 +230,8 @@ class BellDataService:
         pipe.zrange(KEYS["queue"], 0, -1)
         pipe.hgetall(KEYS["requests"])
         pipe.lrange(KEYS["history"], 0, history_limit - 1)
-        settings, schedules, holidays, devices, queue_ids, requests, history = pipe.execute()
+        pipe.hvals(KEYS["bells"])
+        settings, schedules, holidays, devices, queue_ids, requests, history, bells = pipe.execute()
         text = lambda value: value.decode() if isinstance(value, bytes) else value
         requests = {text(k): v for k, v in requests.items()}
         return Snapshot(
@@ -204,6 +241,7 @@ class BellDataService:
             devices=sorted((_load(Device, raw) for raw in devices), key=lambda d: d.name),
             queue=[r for r in (_load(SongRequest, requests.get(text(i))) for i in queue_ids) if r],
             history=[json.loads(raw) for raw in history],
+            bells=_bell_list(bells),
         )
 
     def history(self, limit: int = HISTORY_SIZE) -> list[dict]:
@@ -235,4 +273,5 @@ def bell_data() -> BellDataService:
             client = fakeredis.FakeRedis(decode_responses=True, server=fakeredis.FakeServer())
         _instance = BellDataService(client)
         _instance.seed_defaults()
+        _instance.migrate_legacy_bell()
     return _instance

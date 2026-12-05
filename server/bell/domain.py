@@ -40,6 +40,7 @@ class Schedule:
     message: str
     duration_minutes: int
     music: bool = True
+    bell_id: str = ""
 
     @classmethod
     def parse(cls, raw: dict, schedule_id: str | None = None) -> Schedule:
@@ -53,6 +54,7 @@ class Schedule:
             minutes = 10
         message = raw.get("message") if isinstance(raw.get("message"), str) else ""
         music = raw.get("music", True) is not False
+        bell_id = raw.get("bell_id")
         return cls(
             id=schedule_id or new_id(),
             label=clean(raw.get("label"), 60) or "Break",
@@ -62,6 +64,7 @@ class Schedule:
             message=message.strip()[:MAX_MESSAGE],
             duration_minutes=minutes if music else 0,
             music=music,
+            bell_id=bell_id if isinstance(bell_id, str) and BELL_ID_PATTERN.match(bell_id) else "",
         )
 
     @property
@@ -150,8 +153,6 @@ class Settings:
     volume: float = 0.9
     voice: str = ""
     timezone: str = "Asia/Ho_Chi_Minh"
-    bell_id: str = ""
-    bell_name: str = ""
 
     @classmethod
     def parse(cls, raw: dict, current: Settings) -> Settings:
@@ -165,8 +166,6 @@ class Settings:
             volume=min(1.0, max(0.0, float(volume))),
             voice=clean(str(raw.get("voice", current.voice) or ""), 100),
             timezone=str(timezone),
-            bell_id=current.bell_id,
-            bell_name=current.bell_name,
         )
 
     def to_dict(self) -> dict:
@@ -307,6 +306,7 @@ BELL_TYPES = {
     "audio/flac": "flac",
 }
 BELL_EXTENSIONS = {ext: kind for kind, ext in reversed(list(BELL_TYPES.items()))}
+BELL_ID_PATTERN = re.compile(r"^[a-f0-9]{12}\.(" + "|".join(BELL_EXTENSIONS) + r")$")
 MAX_BELL_BYTES = 2 * 1024 * 1024
 
 
@@ -330,3 +330,6 @@ class BellSound:
         digest = hashlib.sha256(audio).hexdigest()[:12]
         name = clean(stem or filename or "Custom bell", 60) or "Custom bell"
         return cls(id=f"{digest}.{extension}", name=name, content_type=BELL_EXTENSIONS[extension], audio=audio)
+
+    def info(self) -> dict:
+        return {"id": self.id, "name": self.name, "content_type": self.content_type}
