@@ -97,7 +97,7 @@ class BoardService:
         settings = snap.settings
         breaks = upcoming_breaks(snap.schedules, snap.holidays, now, settings.timezone, 30)
         slots = estimate_slots(snap.queue, breaks)
-        upcoming = breaks[0] if breaks else None
+        upcoming = next((b for b in breaks if b.schedule.music), None)
         on_now = current_break(snap.schedules, snap.holidays, now, settings.timezone)
         playing = next((d.now_playing for d in snap.devices if d.now_playing and d.public_dict(now, OFFLINE_AFTER)["online"]), "")
         return {

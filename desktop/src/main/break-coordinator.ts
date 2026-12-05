@@ -28,6 +28,12 @@ export class BreakCoordinator {
   ) {}
 
   async ring(due: BreakOccurrence): Promise<void> {
+    if (!due.schedule.music) {
+      this.session = null;
+      await this.play(due.schedule.label, due.schedule.message, null, false);
+      this.announcer.announce(due.schedule.label, due.schedule.message || 'Bell');
+      return;
+    }
     this.session = due;
     await this.play(due.schedule.label, due.schedule.message, due.endsAt.getTime() - this.now().getTime());
     this.announcer.announce(due.schedule.label, `Break until ${due.endsAt.toTimeString().slice(0, 5)}`);
@@ -47,8 +53,9 @@ export class BreakCoordinator {
     this.player.stop();
   }
 
-  private async play(label: string, message: string, stopAfterMs: number | null): Promise<void> {
-    const { program, warnings } = await this.composer.compose({ ...this.context(), label, message, stopAfterMs });
+  private async play(label: string, message: string, stopAfterMs: number | null, music = true): Promise<void> {
+    const context = this.context();
+    const { program, warnings } = await this.composer.compose({ ...context, queue: music ? context.queue : [], label, message, stopAfterMs });
     this.player.play(program);
     for (const warning of warnings) {
       this.player.warn(warning);

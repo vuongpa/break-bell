@@ -62,6 +62,7 @@ function parseSchedule(value: unknown): BreakSchedule | null {
     enabled: raw.enabled !== false,
     message: text(raw.message).trim(),
     durationMinutes: Math.round(clamp(raw.duration_minutes ?? raw.durationMinutes, 0, 240, 10)),
+    music: raw.music !== false,
   };
 }
 

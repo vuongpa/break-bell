@@ -39,6 +39,7 @@ class Schedule:
     enabled: bool
     message: str
     duration_minutes: int
+    music: bool = True
 
     @classmethod
     def parse(cls, raw: dict, schedule_id: str | None = None) -> Schedule:
@@ -51,6 +52,7 @@ class Schedule:
         except (TypeError, ValueError):
             minutes = 10
         message = raw.get("message") if isinstance(raw.get("message"), str) else ""
+        music = raw.get("music", True) is not False
         return cls(
             id=schedule_id or new_id(),
             label=clean(raw.get("label"), 60) or "Break",
@@ -58,7 +60,8 @@ class Schedule:
             weekdays=weekdays,
             enabled=raw.get("enabled", True) is not False,
             message=message.strip()[:MAX_MESSAGE],
-            duration_minutes=minutes,
+            duration_minutes=minutes if music else 0,
+            music=music,
         )
 
     @property
@@ -252,7 +255,7 @@ INTRO_SECONDS = 30
 def estimate_slots(queue: list[SongRequest], breaks: list[NextBreak]) -> dict[str, NextBreak]:
     slots: dict[str, NextBreak] = {}
     waiting = list(queue)
-    for upcoming in breaks:
+    for upcoming in (b for b in breaks if b.schedule.music):
         seconds = upcoming.schedule.duration_minutes * 60 - INTRO_SECONDS
         capacity = len(waiting) if upcoming.schedule.duration_minutes == 0 else max(1, seconds // (SONG_ESTIMATE_MINUTES * 60))
         for request in waiting[:capacity]:

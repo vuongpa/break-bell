@@ -85,7 +85,7 @@ class BreakBellApp implements PlayerController {
     const onNow = breakInProgress(this.timetable(), now);
     return {
       deviceName: this.store.settings.deviceName,
-      next: next ? { id: next.schedule.id, label: next.schedule.label, at: next.startsAt.toISOString() } : null,
+      next: next ? { id: next.schedule.id, label: next.schedule.label, at: next.startsAt.toISOString(), music: next.schedule.music } : null,
       onNow: onNow ? { label: onNow.schedule.label, until: onNow.endsAt.toISOString() } : null,
       queue: this.waitingSongs(),
       sync: this.sync.state,

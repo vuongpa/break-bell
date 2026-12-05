@@ -188,3 +188,19 @@ def test_admin_bell_reaches_every_player_and_can_be_reset(client):
     client.delete("/api/admin/bell")
     assert client.get("/api/device/program", headers=headers).json()["settings"]["bell_id"] == ""
     assert client.get("/api/device/bell", headers=headers).status_code == 404
+
+
+def test_bell_only_breaks_ring_without_taking_songs(client):
+    login(client)
+    saved = client.put(
+        "/api/admin/schedules/new",
+        json={"time": "08:30", "label": "Start of work", "weekdays": [1, 2, 3, 4, 5], "duration_minutes": 10, "music": False},
+    ).json()
+    assert (saved["music"], saved["duration_minutes"]) == (False, 0)
+    breaks = [Schedule.parse({"time": "08:30", "weekdays": list(range(7)), "music": False}), Schedule.parse({"time": "10:00", "weekdays": list(range(7))})]
+    now = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
+    from bell.domain import upcoming_breaks
+    upcoming = upcoming_breaks(breaks, [], now, "Asia/Ho_Chi_Minh", 4)
+    queue = [SongRequest(id="r1", video_id="dQw4w9WgXcQ", title="Song", channel="", requester="An", dedication="", created_at=now.isoformat())]
+    slot = estimate_slots(queue, upcoming)["r1"]
+    assert slot.schedule.time == "10:00"

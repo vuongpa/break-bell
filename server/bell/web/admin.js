@@ -160,7 +160,7 @@ function renderToday() {
   }
   byId('today-sub').textContent = [
     longDate(board.now, tz),
-    paired.length ? `${paired.length - offline.length} of ${paired.length} players online` : 'No players paired yet',
+    paired.length ? [`${paired.length - offline.length} of ${paired.length} players online`, board.devices.length > paired.length ? `${board.devices.length - paired.length} waiting to pair` : null].filter(Boolean).join(' · ') : 'No players paired yet',
     `${board.queue.length} songs queued`,
   ]
     .filter(Boolean)
@@ -177,8 +177,13 @@ function renderToday() {
         const start = minuteOf(b.time);
         const end = start + b.duration_minutes;
         let state = 'later';
-        let text = `${b.label} · ${b.duration_minutes} min`;
-        if (now.minute >= end) {
+        let text = `${b.label} · ${b.music === false ? 'bell only' : `${b.duration_minutes} min`}`;
+        if (b.music === false) {
+          state = now.minute > start ? 'done bell-only' : 'later bell-only';
+          const nowMs = Date.parse(board.now);
+          const at = new Date(nowMs - (nowMs % 60_000) + (start - now.minute) * 60_000).toISOString();
+          text = now.minute > start ? `${b.label} · bell only · rang` : `${b.label} · bell only · ${untilText(at, nowMs)}`;
+        } else if (now.minute >= end) {
           state = played0(b) ? 'done' : 'missed';
           const played = playedIn(b.id, now.date);
           text = played ? `${b.label} · over, ${played} song${played === 1 ? "" : "s"} played` : `${b.label} · over, no songs played`;
@@ -189,7 +194,7 @@ function renderToday() {
           state = 'next';
           text = `${b.label} · ${untilText(board.next_break.starts_at)}`;
         }
-        return h('li', { className: state }, h('span', { className: 'at' }, b.time), h('span', { className: 'state' }, text));
+        return h('li', { className: state }, h('span', { className: 'at' }, b.time), h('span', { className: 'state' }, h('span', { className: 'slot' }, b.music === false ? icon('bell') : null), text));
       }),
     );
   }
@@ -263,7 +268,7 @@ function renderBreaks() {
         h(
           'button',
           {
-            className: ['break-item', s.id === selectedBreak ? 'active' : '', s.enabled ? '' : 'off'].join(' '),
+            className: ['break-item', s.id === selectedBreak ? 'active' : '', s.enabled ? '' : 'off', s.music === false ? 'bell-only' : ''].join(' '),
             onclick: () => {
               selectedBreak = s.id;
               renderBreaks();
@@ -271,7 +276,7 @@ function renderBreaks() {
             'data-testid': `break-${s.id}`,
           },
           h('span', { className: 'at' }, s.time),
-          h('span', { className: 'what' }, s.label, h('small', {}, s.enabled ? `${s.duration_minutes} min · ${describeDays(s.weekdays)}` : 'Off', s.message ? '' : h('span', { className: 'warn' }, ' · no announcement'))),
+          h('span', { className: 'what' }, s.label, h('small', {}, s.music === false ? icon('bell') : null, s.enabled ? `${s.music === false ? 'Bell only' : `${s.duration_minutes} min`} · ${describeDays(s.weekdays)}` : 'Off', s.message ? '' : h('span', { className: 'warn' }, ' · no announcement'))),
         ),
       ),
     ),
@@ -292,8 +297,19 @@ function renderBreaks() {
   );
 }
 
+const KIND_HINT = {
+  music: 'Bell, announcement, then queued songs.',
+  bell: 'Bell and announcement only. Songs stay queued.',
+};
+
+function toggleKind(form) {
+  const bellOnly = form.kind.value === 'bell';
+  form.querySelector('.length-field').hidden = bellOnly;
+  form.querySelector('.kind-hint').textContent = bellOnly ? KIND_HINT.bell : KIND_HINT.music;
+}
+
 function renderBreakForm(schedule) {
-  const value = schedule ?? { id: 'new', label: 'Break', time: '10:00', duration_minutes: 10, weekdays: [1, 2, 3, 4, 5], enabled: true, message: '' };
+  const value = schedule ?? { id: 'new', label: 'Break', time: '10:00', duration_minutes: 10, weekdays: [1, 2, 3, 4, 5], enabled: true, message: '', music: true };
   const form = byId('break-form');
   const voice = h('p', { className: 'note' });
   const preview = h('audio', { controls: false });
@@ -301,9 +317,21 @@ function renderBreakForm(schedule) {
     h('h2', {}, schedule ? `${value.label} at ${value.time}` : 'New break'),
     h(
       'div',
+      { className: 'field', role: 'radiogroup', 'aria-label': 'Kind' },
+      h('span', {}, 'Kind'),
+      h(
+        'div',
+        { className: 'segmented' },
+        h('label', {}, h('input', { type: 'radio', name: 'kind', value: 'music', checked: value.music !== false, 'data-testid': 'break-kind-music', onchange: () => toggleKind(form) }), h('span', {}, 'Break with music')),
+        h('label', {}, h('input', { type: 'radio', name: 'kind', value: 'bell', checked: value.music === false, 'data-testid': 'break-kind-bell', onchange: () => toggleKind(form) }), h('span', {}, 'Bell only')),
+      ),
+      h('small', { className: 'muted kind-hint', 'aria-live': 'polite' }, value.music === false ? KIND_HINT.bell : KIND_HINT.music),
+    ),
+    h(
+      'div',
       { className: 'row' },
       h('label', { className: 'field' }, h('span', {}, 'Starts at'), h('input', { className: 'input time-input', type: 'text', inputMode: 'numeric', pattern: '([01][0-9]|2[0-3]):[0-5][0-9]', title: '24-hour time, e.g. 15:00', maxLength: 5, placeholder: '15:00', autocomplete: 'off', name: 'time', value: value.time, required: true, 'data-testid': 'break-time' })),
-      h('label', { className: 'field' }, h('span', {}, 'Length (min)'), h('input', { className: 'input', type: 'number', name: 'duration_minutes', min: 1, max: 240, value: value.duration_minutes, 'data-testid': 'break-length' })),
+      h('label', { className: 'field length-field' }, h('span', {}, 'Length (min)'), h('input', { className: 'input', type: 'number', name: 'duration_minutes', min: 1, max: 240, value: value.duration_minutes, 'data-testid': 'break-length' })),
       h('label', { className: 'field grow' }, h('span', {}, 'Name'), h('input', { className: 'input', name: 'label', maxLength: 60, value: value.label, 'data-testid': 'break-name' })),
     ),
     h(
@@ -329,7 +357,7 @@ function renderBreakForm(schedule) {
       voice,
       preview,
     ),
-    h('label', { className: 'check' }, h('input', { type: 'checkbox', name: 'enabled', checked: value.enabled }), h('span', {}, 'Ring this break')),
+    h('label', { className: 'check' }, h('input', { type: 'checkbox', name: 'enabled', checked: value.enabled }), h('span', {}, 'Active')),
     h(
       'div',
       { className: 'form-foot' },
@@ -337,6 +365,7 @@ function renderBreakForm(schedule) {
       h('button', { className: 'button', 'data-testid': 'break-save' }, 'Save'),
     ),
   );
+  toggleKind(form);
   form.onsubmit = async (event) => {
     event.preventDefault();
     const button = submitter(event);
@@ -352,6 +381,7 @@ function renderBreakForm(schedule) {
           weekdays: [...form.querySelectorAll('input[name=weekdays]:checked')].map((i) => Number(i.value)),
           message: form.message.value,
           enabled: form.enabled.checked,
+          music: form.kind.value !== 'bell',
         },
       });
       selectedBreak = saved.id;
@@ -457,8 +487,9 @@ function renderNav() {
   const offline = board.devices.filter((d) => d.paired && !d.online).length;
   byId('nav-queue').textContent = board.queue.length || '';
   const players = byId('nav-players');
-  players.textContent = offline ? `● ${offline}` : board.devices.length || '';
+  players.textContent = offline ? `${offline} offline` : board.devices.length || '';
   players.title = offline ? `${offline} offline` : '';
+  players.setAttribute('aria-label', offline ? `${offline} offline` : `${board.devices.length} players`);
   players.className = offline ? 'count warn' : 'count';
 }
 

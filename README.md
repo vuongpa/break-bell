@@ -18,6 +18,7 @@ An office break bell. At each break, every player computer rings the bell togeth
 - **Works offline.** Players correct for clock drift and keep the last schedule. They still ring on time when the network is down.
 - **Spoken announcements.** Each break can have an announcement. Each song can have a dedication, read as "Lời nhắn của <name>: <note>" before the song. Players prepare the speech ahead of time and cache it.
 - **Sound settings for every player.** The admin page sets the volume, the voice, and the bell sound. Admins can also upload a voice sample to clone a voice, or a custom bell file.
+- **Bell-only times.** Mark a time such as the start or end of work as *Bell only*. Players ring the bell and read the announcement, but play no music and leave the queue untouched.
 - **Days off.** On days marked as off, the bell doesn't ring.
 - **Auto-update on Windows.** Installed players check for a new release every hour. They install it when no break is on.
 

@@ -59,7 +59,7 @@ function renderBoard(status: StatusView): void {
     headline.replaceChildren('Break until ', h('span', { className: 'time' }, clock(status.onNow.until)));
     byId('sub').textContent = status.onNow.label;
   } else if (status.next) {
-    headline.replaceChildren('Next break at ', h('span', { className: 'time' }, clock(status.next.at)));
+    headline.replaceChildren(status.next.music ? 'Next break at ' : 'Next bell at ', h('span', { className: 'time' }, clock(status.next.at)));
     byId('sub').textContent = `${status.next.label} · ${until(status.next.at, status.clockOffsetMs)}`;
   } else {
     headline.textContent = 'No breaks scheduled';

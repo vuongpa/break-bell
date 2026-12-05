@@ -8,6 +8,7 @@ export interface BreakSchedule {
   enabled: boolean;
   message: string;
   durationMinutes: number;
+  music: boolean;
 }
 
 export interface SongRequest {
@@ -70,7 +71,7 @@ export type SyncState =
 
 export interface StatusView {
   deviceName: string;
-  next: { id: string; label: string; at: string } | null;
+  next: { id: string; label: string; at: string; music: boolean } | null;
   onNow: { label: string; until: string } | null;
   queue: SongRequest[];
   sync: SyncState;
