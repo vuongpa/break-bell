@@ -88,6 +88,7 @@ Each push to `main` that changes `desktop/` runs the **Desktop app** workflow. I
 | Symptom | Cause |
 |---|---|
 | Every label-owned song fails with "the owner doesn't allow it outside YouTube" | The server runs on `localhost` or an IP address. YouTube blocks embedding on those. On a real domain, these songs play. |
+| Songs stop after about 45 seconds | YouTube cuts off its embedded player. Players save each queued song's audio ahead of the break with yt-dlp, which they download into their data folder by themselves and refresh every three days. A song only streams through YouTube if saving it failed, so check that the player computer can reach github.com and youtube.com. |
 | One song is always skipped | The video owner turned off embedding, or the video is private or blocked in your region. Remove it in **Queue**. |
 | `REDIS_URL is missing` on Vercel | Connect Redis to the project and redeploy. |
 | The app returns to "Connect this player" | The player was removed in the admin page. Pair it again. |

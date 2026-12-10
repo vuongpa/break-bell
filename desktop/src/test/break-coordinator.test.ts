@@ -10,7 +10,7 @@ function setup() {
   const played: BreakProgram[] = [];
   const recorded: string[] = [];
   const coordinator = new BreakCoordinator(
-    new BreakProgramComposer('/app/bell.wav', { audioFor: async () => '/cache/speech.mp3' }, () => true),
+    new BreakProgramComposer('/app/bell.wav', { audioFor: async () => '/cache/speech.mp3' }, { ready: () => null }, () => true),
     () => ({
       queue: [{ id: 'r1', videoId: 'dQw4w9WgXcQ', title: 'Song', requester: 'An', dedication: 'Hi' }],
       volume: 0.8,
