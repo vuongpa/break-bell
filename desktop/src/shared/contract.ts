@@ -37,8 +37,11 @@ export interface Settings {
 
 export type TrackKind = 'bell' | 'message' | 'note' | 'song';
 
+export type TrackSource = 'file' | 'embed';
+
 export interface Track {
   kind: TrackKind;
+  source: TrackSource;
   title: string;
   url: string;
   requestId?: string;

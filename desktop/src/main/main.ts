@@ -15,6 +15,8 @@ import { createLoginLauncher } from './platform/login-launcher';
 import { PlayedReporter } from './played-reporter';
 import { ProgramSync } from './program-sync';
 import { SettingsStore } from './settings-store';
+import { SongAudioLibrary } from './songs/song-audio-library';
+import { YtDlp } from './songs/yt-dlp';
 import { SpeechLibrary } from './speech/speech-library';
 
 const distDir = join(__dirname, '..');
@@ -30,9 +32,12 @@ class BreakBellApp implements PlayerController {
   private readonly sync = new ProgramSync(this.server, join(this.dataDir, 'program.json'), () => this.unpair());
   private readonly speech = new SpeechLibrary(join(this.dataDir, 'speech'), this.server, () => `${this.store.settings.serverUrl}\u0000${this.sync.program.voice}`);
   private readonly bells = new BellSoundLibrary(join(this.dataDir, 'bells'), this.server);
+  private readonly songs = new SongAudioLibrary(join(this.dataDir, 'songs'), new YtDlp(join(this.dataDir, 'bin')), (videoId, error) =>
+    console.warn(`Couldn't save ${videoId} for offline play, will stream it: ${error.message}`),
+  );
   private readonly reporter = new PlayedReporter(this.server, (id) => this.sync.forget([id]));
   private readonly coordinator = new BreakCoordinator(
-    new BreakProgramComposer(join(assetsDir, 'bell.wav'), this.speech, existsSync),
+    new BreakProgramComposer(join(assetsDir, 'bell.wav'), this.speech, this.songs, existsSync),
     () => ({
       queue: this.waitingSongs(),
       volume: this.sync.program.volume,
@@ -68,6 +73,7 @@ class BreakBellApp implements PlayerController {
       void this.reporter.flush();
       this.prepareAnnouncements();
       this.fetchBells();
+      this.songs.prepare(this.waitingSongs().map((song) => song.videoId));
       this.publish();
     });
     this.sync.start();

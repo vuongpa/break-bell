@@ -142,7 +142,7 @@ export class SequentialPlayer {
       this.stop();
       return;
     }
-    this.active = track.kind === 'song' ? this.embed : this.audio;
+    this.active = track.source === 'embed' ? this.embed : this.audio;
     this.active.start(track, this.program.volume, {
       started: () => {
         if (track.requestId) this.observer.songStarted(track.requestId);
