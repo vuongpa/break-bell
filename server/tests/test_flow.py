@@ -326,3 +326,15 @@ def test_the_queue_is_grouped_by_break_and_moves_stay_inside_a_group(company, mo
     assert [v for v, _ in shown()] == ["ccccccccccc", "aaaaaaaaaaa", "bbbbbbbbbbb"]
     company.post(f"/api/admin/queue/{ids['bbbbbbbbbbb']}/move", json={"direction": -1})
     assert [v for v, _ in shown()] == ["ccccccccccc", "aaaaaaaaaaa", "bbbbbbbbbbb"]
+
+
+def test_a_full_break_stops_taking_picks(company, monkeypatch):
+    start = datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc)
+    freeze(monkeypatch, start)
+    assert order_for(company, "aaaaaaaaaaa", "2026-12-07:morning", "1.1.1.1").status_code == 201
+    freeze(monkeypatch, start + timedelta(seconds=1))
+    assert order_for(company, "bbbbbbbbbbb", "2026-12-07:morning", "1.1.1.2").status_code == 201
+    freeze(monkeypatch, start + timedelta(seconds=2))
+    full = order_for(company, "ccccccccccc", "2026-12-07:morning", "1.1.1.3")
+    assert full.status_code == 400 and "full" in full.json()["detail"]
+    assert order_for(company, "ddddddddddd", "2026-12-07:afternoon", "1.1.1.4").status_code == 201

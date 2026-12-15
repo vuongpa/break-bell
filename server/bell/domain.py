@@ -258,6 +258,12 @@ BREAKS_AHEAD = 40
 ORDER_WINDOW_DAYS = 14
 
 
+def break_capacity(schedule: Schedule) -> int:
+    if schedule.duration_minutes == 0:
+        return MAX_QUEUE
+    return max(1, (schedule.duration_minutes * 60 - INTRO_SECONDS) // (SONG_ESTIMATE_MINUTES * 60))
+
+
 def songs_for_break(queue: list[SongRequest], this: NextBreak, ahead: list[NextBreak]) -> list[SongRequest]:
     live = {b.key for b in ahead}
     chosen = [r for r in queue if r.target == this.key]
@@ -276,9 +282,7 @@ def estimate_slots(queue: list[SongRequest], breaks: list[NextBreak]) -> dict[st
     music = [b for b in breaks if b.schedule.music]
     for index, upcoming in enumerate(music):
         playable = songs_for_break(waiting, upcoming, music[index:])
-        seconds = upcoming.schedule.duration_minutes * 60 - INTRO_SECONDS
-        capacity = len(playable) if upcoming.schedule.duration_minutes == 0 else max(1, seconds // (SONG_ESTIMATE_MINUTES * 60))
-        taken = playable[:capacity]
+        taken = playable[: break_capacity(upcoming.schedule)]
         for request in taken:
             slots[request.id] = upcoming
         gone = {request.id for request in taken}

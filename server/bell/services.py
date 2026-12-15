@@ -20,6 +20,7 @@ from .domain import (
     current_break,
     estimate_slots,
     BREAKS_AHEAD,
+    break_capacity,
     order_by_slot,
     order_slots,
     songs_for_break,
@@ -87,8 +88,11 @@ class SongOrderService:
             return ""
         settings = self.data.settings()
         breaks = upcoming_breaks(self.data.schedules(), self.data.holidays(), utcnow(), settings.timezone, BREAKS_AHEAD)
-        if target not in {b.key for b in order_slots(breaks, utcnow())}:
+        chosen = next((b for b in order_slots(breaks, utcnow()) if b.key == target), None)
+        if not chosen:
             raise ValidationError("That break is no longer available. Pick another one")
+        if sum(1 for r in self.data.queue() if r.target == target) >= break_capacity(chosen.schedule):
+            raise ValidationError("That break is full. Pick another one")
         return target
 
 
