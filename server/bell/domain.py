@@ -4,7 +4,7 @@ import hashlib
 import re
 import uuid
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
 
@@ -286,6 +286,11 @@ def estimate_slots(queue: list[SongRequest], breaks: list[NextBreak]) -> dict[st
         if not waiting:
             break
     return slots
+
+
+def order_by_slot(queue: list[SongRequest], slots: dict[str, NextBreak]) -> list[SongRequest]:
+    latest = datetime.max.replace(tzinfo=timezone.utc)
+    return sorted(queue, key=lambda r: slots[r.id].starts_at if r.id in slots else latest)
 
 
 def starter_breaks() -> list[Schedule]:

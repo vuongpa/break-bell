@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from .data_service import BellDataService, bell_data
 from .domain import MAX_BELL_BYTES, MAX_MESSAGE, Device, Holiday, Settings, ValidationError
 from .gateways import SpeechUnavailable, TextToSpeechGateway, YouTubeOEmbedGateway
-from .services import BellLibraryService, BoardService, DeviceService, ScheduleService, SongOrderService, utcnow
+from .services import BellLibraryService, BoardService, DeviceService, QueueOrderService, ScheduleService, SongOrderService, utcnow
 
 ADMIN_COOKIE = "bell_admin"
 WEB = Path(__file__).with_name("web")
@@ -190,7 +190,7 @@ def remove_request(request_id: str, store: Data) -> dict:
 
 @admin.post("/queue/{request_id}/move")
 def move_request(request_id: str, body: MoveBody, store: Data) -> dict:
-    store.move_request(request_id, body.direction)
+    QueueOrderService(store).move(request_id, body.direction, utcnow())
     return {"ok": True}
 
 

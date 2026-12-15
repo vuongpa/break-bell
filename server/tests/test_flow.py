@@ -301,3 +301,28 @@ def test_the_board_places_each_song_at_the_break_it_asked_for(company, monkeypat
         ("aaaaaaaaaaa", "2026-12-04:morning"),
         ("bbbbbbbbbbb", "2026-12-07:morning"),
     ]
+
+
+def test_the_queue_is_grouped_by_break_and_moves_stay_inside_a_group(company, monkeypatch):
+    start = datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc)
+    freeze(monkeypatch, start)
+    login(company)
+    order(company, "aaaaaaaaaaa")
+    freeze(monkeypatch, start + timedelta(seconds=1))
+    order_for(company, "bbbbbbbbbbb", "2026-12-07:morning", "1.1.1.2")
+    freeze(monkeypatch, start + timedelta(seconds=2))
+    order(company, "ccccccccccc", ip="1.1.1.3")
+
+    def shown():
+        return [(s["video_id"], s["expected_break"]["break_id"]) for s in company.get("/api/board").json()["queue"]]
+
+    assert shown() == [
+        ("aaaaaaaaaaa", "2026-12-04:morning"),
+        ("ccccccccccc", "2026-12-04:morning"),
+        ("bbbbbbbbbbb", "2026-12-07:morning"),
+    ]
+    ids = {s["video_id"]: s["id"] for s in company.get("/api/board").json()["queue"]}
+    company.post(f"/api/admin/queue/{ids['ccccccccccc']}/move", json={"direction": -1})
+    assert [v for v, _ in shown()] == ["ccccccccccc", "aaaaaaaaaaa", "bbbbbbbbbbb"]
+    company.post(f"/api/admin/queue/{ids['bbbbbbbbbbb']}/move", json={"direction": -1})
+    assert [v for v, _ in shown()] == ["ccccccccccc", "aaaaaaaaaaa", "bbbbbbbbbbb"]

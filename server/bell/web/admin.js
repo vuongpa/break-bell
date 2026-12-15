@@ -230,7 +230,8 @@ function renderQueue() {
       ? queue.flatMap((s, i) => {
           const label = slotLabel(s.expected_break, board.timezone, board.now);
           const previous = i ? slotLabel(queue[i - 1].expected_break, board.timezone, board.now) : null;
-          const row = requestRow(s, { movable: true, first: i === 0, last: i === queue.length - 1 });
+          const next = queue[i + 1];
+          const row = requestRow(s, { movable: true, first: label !== previous || i === 0, last: !next || slotLabel(next.expected_break, board.timezone, board.now) !== label });
           return label === previous ? [row] : [h('li', { className: i ? 'slot-title' : 'slot-title first' }, label), row];
         })
       : [h('li', { className: 'empty' }, 'No requests.')]),

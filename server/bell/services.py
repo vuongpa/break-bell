@@ -20,6 +20,7 @@ from .domain import (
     current_break,
     estimate_slots,
     BREAKS_AHEAD,
+    order_by_slot,
     order_slots,
     songs_for_break,
     new_id,
@@ -114,6 +115,7 @@ class BoardService:
         settings = snap.settings
         breaks = upcoming_breaks(snap.schedules, snap.holidays, now, settings.timezone, BREAKS_AHEAD)
         slots = estimate_slots(snap.queue, breaks)
+        queue = order_by_slot(snap.queue, slots)
         upcoming = next((b for b in breaks if b.schedule.music), None)
         on_now = current_break(snap.schedules, snap.holidays, now, settings.timezone)
         playing = next((d.now_playing for d in snap.devices if d.now_playing and d.public_dict(now, OFFLINE_AFTER)["online"]), "")
@@ -129,10 +131,24 @@ class BoardService:
                     "position": index + 1,
                     "expected_break": slots[r.id].to_dict() if r.id in slots else None,
                 }
-                for index, r in enumerate(snap.queue)
+                for index, r in enumerate(queue)
             ],
             "recent": snap.history[:10],
         }
+
+
+class QueueOrderService:
+    def __init__(self, data: BellDataService) -> None:
+        self.data = data
+
+    def move(self, request_id: str, direction: int, now: datetime) -> None:
+        snap = self.data.snapshot(1)
+        breaks = upcoming_breaks(snap.schedules, snap.holidays, now, snap.settings.timezone, BREAKS_AHEAD)
+        shown = order_by_slot(snap.queue, estimate_slots(snap.queue, breaks))
+        index = next((i for i, r in enumerate(shown) if r.id == request_id), -1)
+        neighbour = index + direction
+        if index >= 0 and 0 <= neighbour < len(shown):
+            self.data.swap_requests(request_id, shown[neighbour].id)
 
 
 class DeviceService:

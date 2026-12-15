@@ -198,16 +198,12 @@ class BellDataService:
         pipe.hdel(KEYS["requests"], request_id)
         pipe.execute()
 
-    def move_request(self, request_id: str, direction: int) -> None:
-        entries = self.redis.zrange(KEYS["queue"], 0, -1, withscores=True)
-        ids = [(m.decode() if isinstance(m, bytes) else m, s) for m, s in entries]
-        index = next((i for i, (m, _) in enumerate(ids) if m == request_id), -1)
-        target = index + direction
-        if index < 0 or not 0 <= target < len(ids):
+    def swap_requests(self, first_id: str, second_id: str) -> None:
+        first = self.redis.zscore(KEYS["queue"], first_id)
+        second = self.redis.zscore(KEYS["queue"], second_id)
+        if first is None or second is None:
             return
-        pipe = self.redis.pipeline()
-        pipe.zadd(KEYS["queue"], {request_id: ids[target][1], ids[target][0]: ids[index][1]})
-        pipe.execute()
+        self.redis.zadd(KEYS["queue"], {first_id: second, second_id: first})
 
     def claim_played(self, request_id: str, break_id: str, device_id: str, at: datetime) -> bool:
         raw = self.redis.hget(KEYS["requests"], request_id)
