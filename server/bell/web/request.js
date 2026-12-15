@@ -93,7 +93,13 @@ function renderSlots() {
   const slots = board.slots ?? [];
   byId('slot-field').hidden = slots.length === 0;
   select.replaceChildren(h('option', { value: '' }, 'Next available break'), ...slots.map(slotOption));
-  select.value = slots.some((slot) => slot.break_id === chosen) ? chosen : '';
+  const stillOpen = slots.some((slot) => slot.break_id === chosen);
+  select.value = stillOpen ? chosen : '';
+  if (chosen && !stillOpen) {
+    const result = byId('result');
+    result.className = 'note bad';
+    result.textContent = 'That break is over. Pick another one, or leave it on the next available break.';
+  }
 }
 
 async function refresh() {

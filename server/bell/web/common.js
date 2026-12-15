@@ -110,8 +110,9 @@ export function thumbnail(videoId) {
   return `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
 }
 
-function picked(song) {
-  return Boolean(song.target) && song.expected_break?.break_id === song.target;
+function pickedNote(song) {
+  if (!song.target || !song.expected_break) return '';
+  return song.expected_break.break_id === song.target ? ' · picked for this break' : ' · its break is gone, moved to the next one';
 }
 
 export function songRow(song, { mine = false, actions = null, meta = null } = {}) {
@@ -124,7 +125,7 @@ export function songRow(song, { mine = false, actions = null, meta = null } = {}
       { className: 'song-body' },
       h('a', { className: 'song-title', href: `https://www.youtube.com/watch?v=${song.video_id}`, target: '_blank', rel: 'noreferrer', title: song.title }, song.title),
       song.dedication ? h('p', { className: 'hand' }, `“${song.dedication}”`) : null,
-      h('p', { className: 'song-by' }, mine ? `${song.requester} · you` : song.requester, picked(song) ? ' · picked for this break' : '', meta ? ` · ${meta}` : ''),
+      h('p', { className: 'song-by' }, mine ? `${song.requester} · you` : song.requester, pickedNote(song), meta ? ` · ${meta}` : ''),
     ),
     actions ?? h('span'),
   );
