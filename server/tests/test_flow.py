@@ -221,3 +221,83 @@ def test_bell_only_breaks_ring_without_taking_songs(client):
     queue = [SongRequest(id="r1", video_id="dQw4w9WgXcQ", title="Song", channel="", requester="An", dedication="", created_at=now.isoformat())]
     slot = estimate_slots(queue, upcoming)["r1"]
     assert slot.schedule.time == "10:00"
+
+
+def freeze(monkeypatch, moment):
+    monkeypatch.setattr(api, "utcnow", lambda: moment)
+    monkeypatch.setattr(services, "utcnow", lambda: moment)
+
+
+@pytest.fixture
+def company(client):
+    data_service._instance.seed_defaults()
+    return client
+
+
+def order_for(client, video, break_id, ip):
+    return client.post(
+        "/api/orders",
+        json={"link": f"https://youtu.be/{video}", "requester": "Lan", "break_id": break_id},
+        headers={"x-forwarded-for": ip},
+    )
+
+
+def test_board_offers_the_upcoming_music_breaks_to_pick_from(company, monkeypatch):
+    freeze(monkeypatch, datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc))
+    slots = company.get("/api/board").json()["slots"]
+    assert [s["break_id"] for s in slots[:3]] == ["2026-12-04:morning", "2026-12-04:afternoon", "2026-12-07:morning"]
+    assert slots[-1]["starts_at"] <= "2026-12-18T10:00"
+
+
+def test_order_rejects_a_break_that_is_not_on_offer(company, monkeypatch):
+    freeze(monkeypatch, datetime(2026, 12, 4, 6, 0, tzinfo=timezone.utc))
+    assert order_for(company, "aaaaaaaaaaa", "2026-12-04:morning", "1.1.1.1").status_code == 400
+    assert order_for(company, "bbbbbbbbbbb", "2026-12-05:morning", "1.1.1.2").status_code == 400
+    assert order_for(company, "ccccccccccc", "2027-03-01:morning", "1.1.1.3").status_code == 400
+    assert order_for(company, "ddddddddddd", "2026-12-04:afternoon", "1.1.1.4").status_code == 201
+
+
+def test_a_song_for_a_later_break_stays_out_of_the_player_queue_until_then(company, monkeypatch):
+    start = datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc)
+    freeze(monkeypatch, start)
+    login(company)
+    headers = pair_device(company, "Player 1")
+    order(company, "aaaaaaaaaaa")
+    freeze(monkeypatch, start + timedelta(seconds=1))
+    order_for(company, "bbbbbbbbbbb", "2026-12-04:afternoon", "1.1.1.2")
+    freeze(monkeypatch, start + timedelta(seconds=2))
+    order_for(company, "ccccccccccc", "2026-12-07:morning", "1.1.1.3")
+
+    def queued():
+        return [s["video_id"] for s in company.get("/api/device/program", headers=headers).json()["queue"]]
+
+    assert queued() == ["aaaaaaaaaaa"]
+    freeze(monkeypatch, datetime(2026, 12, 4, 5, 0, tzinfo=timezone.utc))
+    assert queued() == ["bbbbbbbbbbb", "aaaaaaaaaaa"]
+    freeze(monkeypatch, datetime(2026, 12, 4, 8, 3, tzinfo=timezone.utc))
+    assert queued() == ["bbbbbbbbbbb", "aaaaaaaaaaa"]
+    freeze(monkeypatch, datetime(2026, 12, 6, 5, 0, tzinfo=timezone.utc))
+    assert queued() == ["ccccccccccc", "aaaaaaaaaaa", "bbbbbbbbbbb"]
+
+
+def test_a_missed_break_hands_its_songs_to_the_next_one(company, monkeypatch):
+    freeze(monkeypatch, datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc))
+    login(company)
+    headers = pair_device(company, "Player 1")
+    order_for(company, "aaaaaaaaaaa", "2026-12-04:morning", "1.1.1.1")
+    freeze(monkeypatch, datetime(2026, 12, 4, 4, 0, tzinfo=timezone.utc))
+    queue = company.get("/api/device/program", headers=headers).json()["queue"]
+    assert [s["video_id"] for s in queue] == ["aaaaaaaaaaa"]
+
+
+def test_the_board_places_each_song_at_the_break_it_asked_for(company, monkeypatch):
+    start = datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc)
+    freeze(monkeypatch, start)
+    order(company, "aaaaaaaaaaa")
+    freeze(monkeypatch, start + timedelta(seconds=1))
+    order_for(company, "bbbbbbbbbbb", "2026-12-07:morning", "1.1.1.2")
+    queue = company.get("/api/board").json()["queue"]
+    assert [(s["video_id"], s["expected_break"]["break_id"]) for s in queue] == [
+        ("aaaaaaaaaaa", "2026-12-04:morning"),
+        ("bbbbbbbbbbb", "2026-12-07:morning"),
+    ]

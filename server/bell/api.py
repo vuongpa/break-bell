@@ -71,6 +71,7 @@ class OrderBody(BaseModel):
     link: str = Field(max_length=500)
     requester: str = Field(max_length=200)
     dedication: str = Field(default="", max_length=500)
+    break_id: str = Field(default="", max_length=80)
 
 
 class LoginBody(BaseModel):
@@ -118,7 +119,7 @@ def board(store: Data) -> dict:
 @public.post("/orders", status_code=201)
 async def order(body: OrderBody, request: Request, store: Data) -> dict:
     song = await SongOrderService(store, YouTubeOEmbedGateway()).order(
-        body.link, body.requester, body.dedication, client_key(request)
+        body.link, body.requester, body.dedication, client_key(request), body.break_id
     )
     return song.to_dict()
 

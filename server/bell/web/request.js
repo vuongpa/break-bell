@@ -79,9 +79,27 @@ function renderRecent() {
   );
 }
 
+function slotOption(slot) {
+  const tz = board.timezone;
+  const day = dayLabel(slot.starts_at, tz, board.now);
+  const date = new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(slot.starts_at));
+  const when = day === 'today' || day === 'tomorrow' ? `${day[0].toUpperCase()}${day.slice(1)}, ${date}` : date;
+  return h('option', { value: slot.break_id }, `${when} · ${clock(slot.starts_at, tz)} · ${slot.schedule.label}`);
+}
+
+function renderSlots() {
+  const select = byId('slot');
+  const chosen = select.value;
+  const slots = board.slots ?? [];
+  byId('slot-field').hidden = slots.length === 0;
+  select.replaceChildren(h('option', { value: '' }, 'Next available break'), ...slots.map(slotOption));
+  select.value = slots.some((slot) => slot.break_id === chosen) ? chosen : '';
+}
+
 async function refresh() {
   board = await api('/api/board');
   renderHeader();
+  renderSlots();
   renderQueue();
   renderRecent();
 }
@@ -111,7 +129,7 @@ function setupForm() {
     try {
       const request = await api('/api/orders', {
         method: 'POST',
-        body: { link: form.link.value, requester: form.requester.value, dedication: form.dedication.value },
+        body: { link: form.link.value, requester: form.requester.value, dedication: form.dedication.value, break_id: form.break_id.value },
       });
       localStorage.setItem(NAME_KEY, form.requester.value.trim());
       remember(request.id);
@@ -121,6 +139,7 @@ function setupForm() {
       document.querySelector('.song.mine:last-of-type')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       form.link.value = '';
       form.dedication.value = '';
+      form.break_id.value = '';
     } catch (error) {
       result.className = 'note bad';
       result.textContent = error.message;

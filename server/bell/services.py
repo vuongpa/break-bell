@@ -19,6 +19,9 @@ from .domain import (
     clean,
     current_break,
     estimate_slots,
+    BREAKS_AHEAD,
+    order_slots,
+    songs_for_break,
     new_id,
     next_break,
     parse_video_id,
@@ -50,11 +53,12 @@ class SongOrderService:
         self.data = data
         self.videos = videos
 
-    async def order(self, link: str, requester: str, dedication: str, client_key: str) -> SongRequest:
+    async def order(self, link: str, requester: str, dedication: str, client_key: str, target: str = "") -> SongRequest:
         video_id = parse_video_id(link)
         name = clean(requester, MAX_REQUESTER)
         if not name:
             raise ValidationError("Add your name")
+        target = self._valid_target(target)
         queue = self.data.queue()
         if any(r.video_id == video_id for r in queue):
             raise ValidationError("That song is already in the queue")
@@ -72,9 +76,19 @@ class SongOrderService:
             requester=name,
             dedication=clean(dedication, MAX_DEDICATION),
             created_at=now.isoformat(),
+            target=target,
         )
         self.data.enqueue(request, now.timestamp())
         return request
+
+    def _valid_target(self, target: str) -> str:
+        if not target:
+            return ""
+        settings = self.data.settings()
+        breaks = upcoming_breaks(self.data.schedules(), self.data.holidays(), utcnow(), settings.timezone, BREAKS_AHEAD)
+        if target not in {b.key for b in order_slots(breaks, utcnow())}:
+            raise ValidationError("That break is no longer available. Pick another one")
+        return target
 
 
 class BoardService:
@@ -98,7 +112,7 @@ class BoardService:
 
     def _public(self, snap: Snapshot, now: datetime) -> dict:
         settings = snap.settings
-        breaks = upcoming_breaks(snap.schedules, snap.holidays, now, settings.timezone, 30)
+        breaks = upcoming_breaks(snap.schedules, snap.holidays, now, settings.timezone, BREAKS_AHEAD)
         slots = estimate_slots(snap.queue, breaks)
         upcoming = next((b for b in breaks if b.schedule.music), None)
         on_now = current_break(snap.schedules, snap.holidays, now, settings.timezone)
@@ -108,6 +122,7 @@ class BoardService:
             "now": now.isoformat(),
             "timezone": settings.timezone,
             "next_break": upcoming.to_dict() if upcoming else None,
+            "slots": [b.to_dict() for b in order_slots(breaks, now)],
             "queue": [
                 {
                     **r.to_dict(),
@@ -176,9 +191,17 @@ class DeviceService:
             "settings": settings.to_dict(),
             "schedules": [s.to_dict() for s in snap.schedules],
             "holidays": [h.day for h in snap.holidays],
-            "queue": [r.to_dict() for r in snap.queue],
+            "queue": [r.to_dict() for r in self._queue_for_next_break(snap, now)],
             "next_break": upcoming.to_dict() if upcoming else None,
         }
+
+    def _queue_for_next_break(self, snap: Snapshot, now: datetime) -> list[SongRequest]:
+        zone = snap.settings.timezone
+        ahead = [b for b in upcoming_breaks(snap.schedules, snap.holidays, now, zone, BREAKS_AHEAD) if b.schedule.music]
+        on_now = current_break(snap.schedules, snap.holidays, now, zone)
+        if on_now:
+            ahead.insert(0, on_now)
+        return songs_for_break(snap.queue, ahead[0], ahead) if ahead else snap.queue
 
     def played(self, device: Device, request_id: str, schedule_id: str, starts_on: str) -> bool:
         return self.data.claim_played(request_id, f"{starts_on}:{schedule_id}", device.id, utcnow())

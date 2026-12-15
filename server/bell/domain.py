@@ -102,6 +102,7 @@ class SongRequest:
     requester: str
     dedication: str
     created_at: str
+    target: str = ""
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -177,8 +178,12 @@ class NextBreak:
     schedule: Schedule
     starts_at: datetime
 
+    @property
+    def key(self) -> str:
+        return break_id(self.schedule.id, self.starts_at.date())
+
     def to_dict(self) -> dict:
-        return {"schedule": self.schedule.to_dict(), "starts_at": self.starts_at.isoformat()}
+        return {"schedule": self.schedule.to_dict(), "starts_at": self.starts_at.isoformat(), "break_id": self.key}
 
 
 def parse_video_id(link: str) -> str:
@@ -249,17 +254,35 @@ def upcoming_breaks(schedules: list[Schedule], holidays: list[Holiday], now: dat
 
 SONG_ESTIMATE_MINUTES = 4
 INTRO_SECONDS = 30
+BREAKS_AHEAD = 40
+ORDER_WINDOW_DAYS = 14
+
+
+def songs_for_break(queue: list[SongRequest], this: NextBreak, ahead: list[NextBreak]) -> list[SongRequest]:
+    live = {b.key for b in ahead}
+    chosen = [r for r in queue if r.target == this.key]
+    general = [r for r in queue if not r.target or r.target not in live]
+    return chosen + general
+
+
+def order_slots(breaks: list[NextBreak], now: datetime) -> list[NextBreak]:
+    limit = now + timedelta(days=ORDER_WINDOW_DAYS)
+    return [b for b in breaks if b.schedule.music and b.starts_at <= limit]
 
 
 def estimate_slots(queue: list[SongRequest], breaks: list[NextBreak]) -> dict[str, NextBreak]:
     slots: dict[str, NextBreak] = {}
     waiting = list(queue)
-    for upcoming in (b for b in breaks if b.schedule.music):
+    music = [b for b in breaks if b.schedule.music]
+    for index, upcoming in enumerate(music):
+        playable = songs_for_break(waiting, upcoming, music[index:])
         seconds = upcoming.schedule.duration_minutes * 60 - INTRO_SECONDS
-        capacity = len(waiting) if upcoming.schedule.duration_minutes == 0 else max(1, seconds // (SONG_ESTIMATE_MINUTES * 60))
-        for request in waiting[:capacity]:
+        capacity = len(playable) if upcoming.schedule.duration_minutes == 0 else max(1, seconds // (SONG_ESTIMATE_MINUTES * 60))
+        taken = playable[:capacity]
+        for request in taken:
             slots[request.id] = upcoming
-        waiting = waiting[capacity:]
+        gone = {request.id for request in taken}
+        waiting = [request for request in waiting if request.id not in gone]
         if not waiting:
             break
     return slots

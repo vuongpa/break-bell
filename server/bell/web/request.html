@@ -32,6 +32,10 @@
           <span>A note for the office <em>(optional)</em></span>
           <textarea class="textarea hand" name="dedication" rows="2" maxlength="120" placeholder="For the dev team, ship it!" data-testid="request-note"></textarea>
         </label>
+        <label class="field" id="slot-field" hidden>
+          <span>Play it at</span>
+          <select class="select" name="break_id" id="slot" data-testid="request-slot"></select>
+        </label>
         <button class="button" id="send" data-testid="request-send">Send song</button>
         <p class="note" id="result" role="status" data-testid="request-result"></p>
       </form>
