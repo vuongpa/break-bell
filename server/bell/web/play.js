@@ -3,8 +3,8 @@ const volume = Math.min(1, Math.max(0, Number(new URLSearchParams(location.searc
 let player = null;
 let started = false;
 
-function tell(type, detail) {
-  window.parent.postMessage({ source: 'break-bell-player', type, detail }, '*');
+function tell(type, detail, durationMs) {
+  window.parent.postMessage({ source: 'break-bell-player', type, detail, durationMs }, '*');
 }
 
 window.addEventListener('message', (event) => {
@@ -25,7 +25,7 @@ window.onYouTubeIframeAPIReady = () => {
       onStateChange: ({ data }) => {
         if (data === 1 && !started) {
           started = true;
-          tell('playing');
+          tell('playing', undefined, Math.round((player.getDuration() || 0) * 1000));
         }
         if (data === 0) tell('ended');
       },

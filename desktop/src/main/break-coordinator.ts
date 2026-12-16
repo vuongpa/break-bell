@@ -13,7 +13,7 @@ export interface Announcer {
   announce(title: string, body: string): void;
 }
 
-type Context = Omit<BreakRequest, 'label' | 'message' | 'stopAfterMs' | 'bell'>;
+type Context = Omit<BreakRequest, 'label' | 'message' | 'stopAfterMs' | 'songsMustFinish' | 'bell'>;
 
 export interface BellFiles {
   ready(bellId: string | null): string | null;
@@ -24,6 +24,7 @@ interface Cue {
   message: string;
   bellId: string | null;
   stopAfterMs: number | null;
+  songsMustFinish: boolean;
   music: boolean;
 }
 
@@ -44,18 +45,18 @@ export class BreakCoordinator {
     const { label, message, bellId, music } = due.schedule;
     if (!music) {
       this.session = null;
-      await this.play({ label, message, bellId, stopAfterMs: null, music: false });
+      await this.play({ label, message, bellId, stopAfterMs: null, songsMustFinish: true, music: false });
       this.announcer.announce(label, message || 'Bell');
       return;
     }
     this.session = due;
-    await this.play({ label, message, bellId, stopAfterMs: due.endsAt.getTime() - this.now().getTime(), music: true });
+    await this.play({ label, message, bellId, stopAfterMs: due.endsAt.getTime() - this.now().getTime(), songsMustFinish: true, music: true });
     this.announcer.announce(due.schedule.label, `Break until ${due.endsAt.toTimeString().slice(0, 5)}`);
   }
 
   async rehearse(label: string, message: string, bellId: string | null): Promise<void> {
     this.session = null;
-    await this.play({ label: `Test: ${label}`, message, bellId, stopAfterMs: 60_000, music: true });
+    await this.play({ label: `Test: ${label}`, message, bellId, stopAfterMs: 60_000, songsMustFinish: false, music: true });
   }
 
   songStarted(requestId: string): void {
@@ -75,6 +76,7 @@ export class BreakCoordinator {
       label: cue.label,
       message: cue.message,
       stopAfterMs: cue.stopAfterMs,
+      songsMustFinish: cue.songsMustFinish,
       bell: this.bells.ready(cue.bellId),
     });
     this.player.play(program);

@@ -46,4 +46,12 @@ test('a music break plays the queue', async () => {
   await coordinator.ring(due(true));
   assert.deepEqual(played[0].tracks.map((t) => t.kind), ['bell', 'message', 'note', 'song']);
   assert.equal(played[0].tracks[0].url, 'file:///app/bell.wav');
+  assert.equal(played[0].songsMustFinish, true);
+});
+
+test('a test run may cut a song short', async () => {
+  const { coordinator, played } = setup();
+  await coordinator.rehearse('Morning break', 'Hi', null);
+  assert.equal(played[0].stopAfterMs, 60_000);
+  assert.equal(played[0].songsMustFinish, false);
 });

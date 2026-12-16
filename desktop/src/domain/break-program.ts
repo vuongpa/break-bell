@@ -23,6 +23,7 @@ export interface BreakRequest {
   label: string;
   message: string;
   stopAfterMs: number | null;
+  songsMustFinish: boolean;
   queue: readonly SongRequest[];
   volume: number;
   serverUrl: string;
@@ -58,7 +59,7 @@ export class BreakProgramComposer {
         const line = dedicationLine(song);
         if (line) {
           try {
-            tracks.push({ kind: 'note', source: 'file', title: `Note from ${song.requester}`, url: pathToFileURL(await this.speech.audioFor(line)).href });
+            tracks.push({ kind: 'note', source: 'file', title: `Note from ${song.requester}`, url: pathToFileURL(await this.speech.audioFor(line)).href, requestId: song.id });
           } catch (error) {
             warnings.push(`Skipped the note from ${song.requester}: ${(error as Error).message}`);
           }
@@ -68,7 +69,7 @@ export class BreakProgramComposer {
     }
 
     return {
-      program: { label: request.label, tracks, stopAfterMs: request.stopAfterMs, volume: request.volume },
+      program: { label: request.label, tracks, stopAfterMs: request.stopAfterMs, songsMustFinish: request.songsMustFinish, volume: request.volume },
       warnings,
     };
   }

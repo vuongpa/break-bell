@@ -7,6 +7,7 @@ const request: BreakRequest = {
   label: 'Morning break',
   message: 'Time for a break',
   stopAfterMs: 600_000,
+  songsMustFinish: true,
   queue: [
     { id: 'r1', videoId: 'dQw4w9WgXcQ', title: 'Song', requester: 'An', dedication: '' },
     { id: 'r2', videoId: 'jNQXAC9IVRw', title: 'Zoo', requester: 'Nam béo', dedication: 'For the dev team, ship it!' },
@@ -27,7 +28,9 @@ test('plays bell, announcement, then queued songs through the server player', as
   assert.equal(spoken[1], 'Lời nhắn của Nam béo: For the dev team, ship it!');
   assert.equal(program.tracks[2].url, 'https://bell.example.com/play/dQw4w9WgXcQ?volume=0.80');
   assert.equal(program.tracks[2].requestId, 'r1');
+  assert.deepEqual(program.tracks.slice(3).map((t) => t.requestId), ['r2', 'r2']);
   assert.equal(program.stopAfterMs, 600_000);
+  assert.equal(program.songsMustFinish, true);
 });
 
 test('still rings when the voice service and the break bell fail', async () => {
