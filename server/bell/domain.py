@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import re
 import uuid
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
@@ -131,6 +131,7 @@ class Device:
     now_playing: str = ""
     pairing_code: str = ""
     pairing_expires: str | None = None
+    time_overrides: dict[str, str] = field(default_factory=dict)
 
     def public_dict(self, now: datetime, offline_after: timedelta) -> dict:
         seen = datetime.fromisoformat(self.last_seen) if self.last_seen else None
@@ -146,6 +147,7 @@ class Device:
             "now_playing": self.now_playing if online else "",
             "pairing_code": self.pairing_code if not self.token_hash else "",
             "pairing_expires": self.pairing_expires if not self.token_hash else None,
+            "time_overrides": self.time_overrides,
         }
 
 
@@ -203,6 +205,24 @@ def parse_video_id(link: str) -> str:
     if not candidate or not VIDEO_ID_PATTERN.match(candidate):
         raise ValidationError("That doesn't look like a YouTube link")
     return candidate
+
+
+def parse_time(value: object) -> str:
+    if not isinstance(value, str) or not TIME_PATTERN.match(value):
+        raise ValidationError("Time must look like HH:MM")
+    return value
+
+
+def schedules_for_device(schedules: list[Schedule], device: Device) -> list[Schedule]:
+    return sorted(
+        (
+            replace(s, time=device.time_overrides[s.id])
+            if not s.music and s.id in device.time_overrides
+            else s
+            for s in schedules
+        ),
+        key=lambda s: s.minute_of_day,
+    )
 
 
 def rings_on(schedule: Schedule, day: date, holidays: set[str]) -> bool:

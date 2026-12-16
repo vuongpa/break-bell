@@ -26,7 +26,9 @@ from .domain import (
     songs_for_break,
     new_id,
     next_break,
+    parse_time,
     parse_video_id,
+    schedules_for_device,
     upcoming_breaks,
 )
 from .gateways import VideoInfo
@@ -204,16 +206,28 @@ class DeviceService:
     def program(self, device: Device, now: datetime) -> dict:
         snap = self.data.snapshot(1)
         settings = snap.settings
-        upcoming = next_break(snap.schedules, snap.holidays, now, settings.timezone)
+        schedules = schedules_for_device(snap.schedules, device)
+        upcoming = next_break(schedules, snap.holidays, now, settings.timezone)
         return {
             "device": {"id": device.id, "name": device.name},
             "server_time": now.isoformat(),
             "settings": settings.to_dict(),
-            "schedules": [s.to_dict() for s in snap.schedules],
+            "schedules": [s.to_dict() for s in schedules],
             "holidays": [h.day for h in snap.holidays],
             "queue": [r.to_dict() for r in self._queue_for_next_break(snap, now)],
             "next_break": upcoming.to_dict() if upcoming else None,
         }
+
+    def set_time(self, device: Device, schedule_id: str, time: str) -> Device:
+        schedule = self.data.schedule(schedule_id)
+        if not schedule or schedule.music:
+            raise ValidationError("Only bell-only times can differ between players")
+        overrides = {k: v for k, v in device.time_overrides.items() if k != schedule_id}
+        if time.strip():
+            overrides[schedule_id] = parse_time(time.strip())
+        device.time_overrides = overrides
+        self.data.save_device(device)
+        return device
 
     def _queue_for_next_break(self, snap: Snapshot, now: datetime) -> list[SongRequest]:
         zone = snap.settings.timezone

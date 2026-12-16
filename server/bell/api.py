@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from .data_service import BellDataService, bell_data
 from .domain import MAX_BELL_BYTES, MAX_MESSAGE, Device, Holiday, Settings, ValidationError
 from .gateways import SpeechUnavailable, TextToSpeechGateway, YouTubeOEmbedGateway
-from .services import BellLibraryService, BoardService, DeviceService, QueueOrderService, ScheduleService, SongOrderService, utcnow
+from .services import BellLibraryService, BoardService, DeviceService, OFFLINE_AFTER, QueueOrderService, ScheduleService, SongOrderService, utcnow
 
 ADMIN_COOKIE = "bell_admin"
 WEB = Path(__file__).with_name("web")
@@ -84,6 +84,10 @@ class MoveBody(BaseModel):
 
 class NameBody(BaseModel):
     name: str = Field(max_length=200)
+
+
+class TimeBody(BaseModel):
+    time: str = Field(default="", max_length=10)
 
 
 class PairBody(BaseModel):
@@ -270,6 +274,14 @@ def new_pairing_code(device_id: str, store: Data) -> dict:
     if not found or found.token_hash:
         raise HTTPException(404, "No unpaired player with that id")
     return {"pairing_code": DeviceService(store).issue_pairing_code(found)}
+
+
+@admin.put("/devices/{device_id}/times/{schedule_id}")
+def set_device_time(device_id: str, schedule_id: str, body: TimeBody, store: Data) -> dict:
+    found = store.device(device_id)
+    if not found:
+        raise HTTPException(404, "No player with that id")
+    return DeviceService(store).set_time(found, schedule_id, body.time).public_dict(utcnow(), OFFLINE_AFTER)
 
 
 @admin.delete("/devices/{device_id}")

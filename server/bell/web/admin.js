@@ -89,6 +89,36 @@ function clockNote(player) {
   return Math.abs(seconds) > 5 ? h('span', { className: 'warn' }, text) : text;
 }
 
+function bellOnlyTimes(player) {
+  const slots = board.schedules.filter((s) => !s.music);
+  if (!slots.length) return null;
+  return h(
+    'div',
+    { className: 'player-times' },
+    h('p', { className: 'muted small' }, 'Bell-only times for this player'),
+    ...slots.map((slot) => {
+      const own = player.time_overrides?.[slot.id] ?? '';
+      const form = h(
+        'form',
+        { className: 'time-row', 'data-testid': `player-time-${player.id}-${slot.id}` },
+        h('label', { className: 'field' }, h('span', {}, slot.label), h('input', { className: 'input time-input', type: 'text', inputMode: 'numeric', pattern: '([01][0-9]|2[0-3]):[0-5][0-9]', title: '24-hour time, e.g. 08:30', maxLength: 5, placeholder: slot.time, autocomplete: 'off', name: 'time', value: own || slot.time, required: true })),
+        h('button', { className: 'button subtle', type: 'submit' }, 'Save'),
+        own ? h('button', { className: 'button subtle', type: 'button', onclick: (event) => saveTime(player, slot, '', event.currentTarget) }, `Use ${slot.time}`) : null,
+      );
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const value = form.time.value.trim();
+        void saveTime(player, slot, value === slot.time ? '' : value, submitter(event));
+      });
+      return form;
+    }),
+  );
+}
+
+function saveTime(player, slot, time, button) {
+  return mutate(() => api(`/api/admin/devices/${player.id}/times/${slot.id}`, { method: 'PUT', body: { time } }), `${player.name}: ${slot.label} ${time || `back to ${slot.time}`}`, button);
+}
+
 function playerRow(player, { compact }) {
   const health = playerHealth(player);
   const meta = compact
@@ -110,6 +140,7 @@ function playerRow(player, { compact }) {
       {},
       h('p', { className: 'player-name' }, player.name),
       h('p', { className: 'player-meta' }, ...meta.flatMap((part, i) => (i ? [' · ', part] : [part]))),
+      !compact && player.paired ? bellOnlyTimes(player) : null,
       !compact && !player.paired && player.pairing_code
         ? h(
             'div',

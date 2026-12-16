@@ -21,6 +21,7 @@ An office break bell. At each break, every player computer rings the bell togeth
 - **Sound settings for every player.** The admin page sets the volume and the voice. Admins can also upload a voice sample to clone a voice.
 - **Pick a break for a song.** The request page lists the upcoming music breaks (up to 14 days ahead), so a song can be set for a birthday or a special day. A song picked for a later break stays out of earlier breaks. If its break passes without playing it, it joins the next break. This needs no player update, because the server sends each player only the songs for its next break.
 - **Bell-only times.** Mark a time such as the start or end of work as *Bell only*. Players ring the bell and read the announcement, but play no music and leave the queue untouched.
+- **Own times per office.** On the **Players** page, each player can ring a bell-only time (start or end of work) at its own hour. Breaks with music stay the same on every player. Changes reach the player within 30 seconds, with no app update.
 - **Days off.** On days marked as off, the bell doesn't ring.
 - **Auto-update on Windows.** Installed players check for a new release every hour. They install it when no break is on.
 

@@ -1034,3 +1034,32 @@
   max-width: 320px;
   min-width: 0;
 }
+
+.player-times {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+
+.time-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.time-row .field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+}
+
+.time-row .field > span {
+  min-width: 110px;
+}
+
+.time-row .time-input {
+  width: 84px;
+  text-align: center;
+}

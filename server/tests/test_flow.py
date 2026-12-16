@@ -338,3 +338,35 @@ def test_a_full_break_stops_taking_picks(company, monkeypatch):
     full = order_for(company, "ccccccccccc", "2026-12-07:morning", "1.1.1.3")
     assert full.status_code == 400 and "full" in full.json()["detail"]
     assert order_for(company, "ddddddddddd", "2026-12-07:afternoon", "1.1.1.4").status_code == 201
+
+
+def test_each_player_can_ring_start_and_end_of_work_at_its_own_time(client):
+    login(client)
+    start = client.put(
+        "/api/admin/schedules/new",
+        json={"time": "08:30", "label": "Start of work", "weekdays": [1, 2, 3, 4, 5], "music": False},
+    ).json()
+    morning = client.put(
+        "/api/admin/schedules/new",
+        json={"time": "10:00", "label": "Morning break", "weekdays": [1, 2, 3, 4, 5], "duration_minutes": 10},
+    ).json()
+    first = pair_device(client, "Office A")
+    second = pair_device(client, "Office B")
+    devices = {d["name"]: d["id"] for d in client.get("/api/admin/board").json()["devices"]}
+
+    changed = client.put(f"/api/admin/devices/{devices['Office B']}/times/{start['id']}", json={"time": "09:00"})
+    assert changed.status_code == 200
+    assert changed.json()["time_overrides"] == {start["id"]: "09:00"}
+
+    def times(headers):
+        return {s["id"]: s["time"] for s in client.get("/api/device/program", headers=headers).json()["schedules"]}
+
+    assert times(first)[start["id"]] == "08:30"
+    assert times(second)[start["id"]] == "09:00"
+    assert times(second)[morning["id"]] == "10:00"
+
+    assert client.put(f"/api/admin/devices/{devices['Office B']}/times/{morning['id']}", json={"time": "10:30"}).status_code == 400
+    assert client.put(f"/api/admin/devices/{devices['Office B']}/times/{start['id']}", json={"time": "9am"}).status_code == 400
+
+    client.put(f"/api/admin/devices/{devices['Office B']}/times/{start['id']}", json={"time": ""})
+    assert times(second)[start["id"]] == "08:30"
