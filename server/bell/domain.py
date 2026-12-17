@@ -103,6 +103,7 @@ class SongRequest:
     dedication: str
     created_at: str
     target: str = ""
+    length_seconds: int | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -272,7 +273,8 @@ def upcoming_breaks(schedules: list[Schedule], holidays: list[Holiday], now: dat
     return found
 
 
-SONG_ESTIMATE_MINUTES = 4
+SONG_ESTIMATE_SECONDS = 240
+NOTE_ESTIMATE_SECONDS = 10
 INTRO_SECONDS = 30
 BREAKS_AHEAD = 40
 ORDER_WINDOW_DAYS = 14
@@ -282,10 +284,23 @@ def song_window_seconds(schedule: Schedule) -> int:
     return max(0, schedule.duration_minutes * 60 - INTRO_SECONDS)
 
 
-def break_capacity(schedule: Schedule) -> int:
-    if schedule.duration_minutes == 0:
-        return MAX_QUEUE
-    return max(1, song_window_seconds(schedule) // (SONG_ESTIMATE_MINUTES * 60))
+def request_seconds(request: SongRequest) -> int:
+    note = NOTE_ESTIMATE_SECONDS if request.dedication.strip() else 0
+    return (request.length_seconds or SONG_ESTIMATE_SECONDS) + note
+
+
+def fill_break(candidates: list[SongRequest], schedule: Schedule) -> list[SongRequest]:
+    window = song_window_seconds(schedule)
+    left = window
+    taken: list[SongRequest] = []
+    for request in candidates:
+        needed = request_seconds(request)
+        if needed > window and not taken:
+            return [request]
+        if needed <= left:
+            taken.append(request)
+            left -= needed
+    return taken
 
 
 def songs_for_break(queue: list[SongRequest], this: NextBreak, ahead: list[NextBreak]) -> list[SongRequest]:
@@ -305,8 +320,7 @@ def estimate_slots(queue: list[SongRequest], breaks: list[NextBreak]) -> dict[st
     waiting = list(queue)
     music = [b for b in breaks if b.schedule.music]
     for index, upcoming in enumerate(music):
-        playable = songs_for_break(waiting, upcoming, music[index:])
-        taken = playable[: break_capacity(upcoming.schedule)]
+        taken = fill_break(songs_for_break(waiting, upcoming, music[index:]), upcoming.schedule)
         for request in taken:
             slots[request.id] = upcoming
         gone = {request.id for request in taken}

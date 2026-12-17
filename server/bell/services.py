@@ -21,7 +21,7 @@ from .domain import (
     current_break,
     estimate_slots,
     BREAKS_AHEAD,
-    break_capacity,
+    fill_break,
     order_by_slot,
     order_slots,
     songs_for_break,
@@ -76,6 +76,7 @@ class SongOrderService:
         self._check_length(info.length_seconds, chosen)
         now = utcnow()
         request = SongRequest(
+            length_seconds=info.length_seconds,
             id=new_id(),
             video_id=video_id,
             title=info.title,
@@ -85,6 +86,8 @@ class SongOrderService:
             created_at=now.isoformat(),
             target=chosen.key if chosen else "",
         )
+        if chosen:
+            self._check_room(request, chosen)
         self.data.enqueue(request, now.timestamp())
         return request
 
@@ -107,9 +110,12 @@ class SongOrderService:
         chosen = next((b for b in order_slots(breaks, utcnow()) if b.key == target), None)
         if not chosen:
             raise ValidationError("That break is no longer available. Pick another one")
-        if sum(1 for r in self.data.queue() if r.target == target) >= break_capacity(chosen.schedule):
-            raise ValidationError("That break is full. Pick another one")
         return chosen
+
+    def _check_room(self, request: SongRequest, chosen: NextBreak) -> None:
+        picked = [r for r in self.data.queue() if r.target == chosen.key] + [request]
+        if len(fill_break(picked, chosen.schedule)) < len(picked):
+            raise ValidationError("That break is full. Pick another one")
 
 
 class BoardService:

@@ -17,7 +17,7 @@ def client(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "secret")
 
     async def lookup(self, video_id):
-        return VideoInfo(title=f"Bài {video_id}", channel="Kênh", length_seconds=598 if video_id.startswith("long") else None)
+        return VideoInfo(title=f"Bài {video_id}", channel="Kênh", length_seconds=598 if video_id.startswith("long") else (200 if video_id.startswith("song") else None))
 
     monkeypatch.setattr(api.YouTubeOEmbedGateway, "lookup", lookup)
     return TestClient(api.create_app())
@@ -378,3 +378,26 @@ def test_a_song_longer_than_the_break_is_turned_away(company, monkeypatch):
     assert picked.status_code == 400 and "9:58" in picked.json()["detail"]
     assert order(company, "longbbbbbbb", ip="1.1.1.2").status_code == 400
     assert order(company, "aaaaaaaaaaa", ip="1.1.1.3").status_code == 201
+
+
+def test_estimate_slots_uses_song_lengths_and_lets_a_short_song_jump_a_long_one():
+    schedule = Schedule.parse({"time": "10:00", "weekdays": [1, 2, 3, 4, 5], "duration_minutes": 10})
+    now = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
+    breaks = [next_break([schedule], [], now, "Asia/Ho_Chi_Minh"), next_break([schedule], [], now + timedelta(days=1), "Asia/Ho_Chi_Minh")]
+    song = lambda i, length, note="": SongRequest(i, "aaaaaaaaaaa", "t", "", "x", note, "", length_seconds=length)
+    slots = estimate_slots([song("a", 360), song("b", 360), song("c", 180, "Chúc mừng")], breaks)
+    assert {k: v.starts_at.day for k, v in slots.items()} == {"a": 7, "b": 8, "c": 7}
+
+
+def test_a_song_as_long_as_the_break_takes_the_whole_break():
+    schedule = Schedule.parse({"time": "10:00", "weekdays": [1, 2, 3, 4, 5], "duration_minutes": 10})
+    now = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
+    breaks = [next_break([schedule], [], now, "Asia/Ho_Chi_Minh"), next_break([schedule], [], now + timedelta(days=1), "Asia/Ho_Chi_Minh")]
+    queue = [SongRequest("long", "aaaaaaaaaaa", "t", "", "x", "", "", length_seconds=598), SongRequest("next", "bbbbbbbbbbb", "t", "", "x", "Hi", "", length_seconds=216)]
+    slots = estimate_slots(queue, breaks)
+    assert (slots["long"].starts_at.day, slots["next"].starts_at.day) == (7, 8)
+
+
+def test_an_order_keeps_the_song_length(client):
+    assert order(client, "songaaaaaaa").status_code == 201
+    assert client.get("/api/board").json()["queue"][0]["length_seconds"] == 200
