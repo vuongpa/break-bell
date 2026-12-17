@@ -143,6 +143,8 @@ export class SequentialPlayer {
   private musicTimer: number | null = null;
   private fadeTimer: number | null = null;
   private musicEndsAt: number | null = null;
+  private musicWindowMs = 0;
+  private songPlayed = false;
   private fittedRequest: string | null = null;
   private run = 0;
 
@@ -192,6 +194,7 @@ export class SequentialPlayer {
           this.postpone(track.requestId, durationMs);
           return;
         }
+        this.songPlayed = true;
         this.observer.songStarted(track.requestId);
       },
       ended: () => this.advance(),
@@ -210,6 +213,7 @@ export class SequentialPlayer {
 
   private fits(durationMs: number): boolean {
     if (!this.program?.songsMustFinish || this.musicEndsAt === null) return true;
+    if (durationMs > this.musicWindowMs) return !this.songPlayed;
     return performance.now() + durationMs <= this.musicEndsAt;
   }
 
@@ -229,7 +233,8 @@ export class SequentialPlayer {
 
   private armStop(afterMs: number | null): void {
     if (afterMs === null) return;
-    this.musicEndsAt = performance.now() + afterMs - FADE_MS;
+    this.musicWindowMs = afterMs - FADE_MS;
+    this.musicEndsAt = performance.now() + this.musicWindowMs;
     this.musicTimer = window.setTimeout(() => this.fadeOut(), Math.max(0, afterMs - FADE_MS));
   }
 
@@ -246,6 +251,8 @@ export class SequentialPlayer {
   private halt(): void {
     this.run += 1;
     this.musicEndsAt = null;
+    this.musicWindowMs = 0;
+    this.songPlayed = false;
     this.fittedRequest = null;
     if (this.musicTimer !== null) window.clearTimeout(this.musicTimer);
     if (this.fadeTimer !== null) window.clearInterval(this.fadeTimer);

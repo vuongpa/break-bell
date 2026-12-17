@@ -13,6 +13,7 @@ from .domain import (
     MAX_REQUESTER,
     BellSound,
     Device,
+    NextBreak,
     Schedule,
     SongRequest,
     ValidationError,
@@ -24,6 +25,7 @@ from .domain import (
     order_by_slot,
     order_slots,
     songs_for_break,
+    song_window_seconds,
     new_id,
     next_break,
     parse_time,
@@ -62,7 +64,7 @@ class SongOrderService:
         name = clean(requester, MAX_REQUESTER)
         if not name:
             raise ValidationError("Add your name")
-        target = self._valid_target(target)
+        chosen = self._valid_target(target)
         queue = self.data.queue()
         if any(r.video_id == video_id for r in queue):
             raise ValidationError("That song is already in the queue")
@@ -71,6 +73,7 @@ class SongOrderService:
         if self.data.count_hit(f"order:{client_key}", ORDER_WINDOW_SECONDS) > ORDER_LIMIT:
             raise ValidationError("You're sending songs too fast. Wait a few minutes")
         info = await self.videos.lookup(video_id)
+        self._check_length(info.length_seconds, chosen)
         now = utcnow()
         request = SongRequest(
             id=new_id(),
@@ -80,14 +83,25 @@ class SongOrderService:
             requester=name,
             dedication=clean(dedication, MAX_DEDICATION),
             created_at=now.isoformat(),
-            target=target,
+            target=chosen.key if chosen else "",
         )
         self.data.enqueue(request, now.timestamp())
         return request
 
-    def _valid_target(self, target: str) -> str:
+    def _check_length(self, length: int | None, chosen: NextBreak | None) -> None:
+        schedules = [chosen.schedule] if chosen else [s for s in self.data.schedules() if s.enabled and s.music]
+        if not length or not schedules:
+            return
+        longest = max(schedules, key=song_window_seconds)
+        if length > song_window_seconds(longest):
+            minutes, seconds = divmod(length, 60)
+            raise ValidationError(
+                f"This song is {minutes}:{seconds:02d} long and won't finish in a {longest.duration_minutes}-minute break. Pick a shorter one"
+            )
+
+    def _valid_target(self, target: str) -> NextBreak | None:
         if not target:
-            return ""
+            return None
         settings = self.data.settings()
         breaks = upcoming_breaks(self.data.schedules(), self.data.holidays(), utcnow(), settings.timezone, BREAKS_AHEAD)
         chosen = next((b for b in order_slots(breaks, utcnow()) if b.key == target), None)
@@ -95,7 +109,7 @@ class SongOrderService:
             raise ValidationError("That break is no longer available. Pick another one")
         if sum(1 for r in self.data.queue() if r.target == target) >= break_capacity(chosen.schedule):
             raise ValidationError("That break is full. Pick another one")
-        return target
+        return chosen
 
 
 class BoardService:

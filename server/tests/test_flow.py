@@ -17,7 +17,7 @@ def client(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "secret")
 
     async def lookup(self, video_id):
-        return VideoInfo(title=f"Bài {video_id}", channel="Kênh")
+        return VideoInfo(title=f"Bài {video_id}", channel="Kênh", length_seconds=598 if video_id.startswith("long") else None)
 
     monkeypatch.setattr(api.YouTubeOEmbedGateway, "lookup", lookup)
     return TestClient(api.create_app())
@@ -370,3 +370,11 @@ def test_each_player_can_ring_start_and_end_of_work_at_its_own_time(client):
 
     client.put(f"/api/admin/devices/{devices['Office B']}/times/{start['id']}", json={"time": ""})
     assert times(second)[start["id"]] == "08:30"
+
+
+def test_a_song_longer_than_the_break_is_turned_away(company, monkeypatch):
+    freeze(monkeypatch, datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc))
+    picked = order_for(company, "longaaaaaaa", "2026-12-07:morning", "1.1.1.1")
+    assert picked.status_code == 400 and "9:58" in picked.json()["detail"]
+    assert order(company, "longbbbbbbb", ip="1.1.1.2").status_code == 400
+    assert order(company, "aaaaaaaaaaa", ip="1.1.1.3").status_code == 201

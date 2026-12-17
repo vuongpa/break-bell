@@ -278,10 +278,14 @@ BREAKS_AHEAD = 40
 ORDER_WINDOW_DAYS = 14
 
 
+def song_window_seconds(schedule: Schedule) -> int:
+    return max(0, schedule.duration_minutes * 60 - INTRO_SECONDS)
+
+
 def break_capacity(schedule: Schedule) -> int:
     if schedule.duration_minutes == 0:
         return MAX_QUEUE
-    return max(1, (schedule.duration_minutes * 60 - INTRO_SECONDS) // (SONG_ESTIMATE_MINUTES * 60))
+    return max(1, song_window_seconds(schedule) // (SONG_ESTIMATE_MINUTES * 60))
 
 
 def songs_for_break(queue: list[SongRequest], this: NextBreak, ahead: list[NextBreak]) -> list[SongRequest]:
