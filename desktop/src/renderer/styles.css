@@ -18,9 +18,9 @@
   --s7: 48px;
   --r1: 10px;
   --r2: 14px;
-  --hand: 'Patrick Hand', 'Comic Sans MS', cursive;
-  --serif: var(--hand);
-  --sans: var(--hand);
+  --sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --serif: var(--sans);
+  --hand: var(--sans);
   color: var(--ink);
   background: var(--paper);
   font: 400 16px/1.45 var(--sans);
@@ -29,7 +29,6 @@
 
 * {
   box-sizing: border-box;
-  font-size-adjust: 0.53 !important;
   font-synthesis-weight: none;
 }
 
