@@ -39,6 +39,19 @@
   font-weight: 600;
 }
 
+.fav-link {
+  display: inline-block;
+  margin-top: var(--s3);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pen);
+  text-decoration: none;
+}
+
+.fav-link:hover {
+  text-decoration: underline;
+}
+
 .sheet {
   padding: var(--s5) var(--s5) var(--s4);
   display: grid;

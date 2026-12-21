@@ -9,23 +9,26 @@ from typing import Protocol
 from .data_service import BellDataService, Snapshot
 from .domain import (
     MAX_DEDICATION,
+    MAX_FAVOURITES,
     MAX_QUEUE,
     MAX_REQUESTER,
     BellSound,
     Device,
+    FavouriteSong,
     NextBreak,
     Schedule,
     SongRequest,
     ValidationError,
+    check_song_fits,
     clean,
     current_break,
     estimate_slots,
     BREAKS_AHEAD,
+    favourite_picks,
     fill_break,
     order_by_slot,
     order_slots,
     songs_for_break,
-    song_window_seconds,
     new_id,
     next_break,
     parse_time,
@@ -37,6 +40,8 @@ from .gateways import VideoInfo
 
 ORDER_LIMIT = 5
 ORDER_WINDOW_SECONDS = 600
+FAVOURITE_LIMIT = 10
+FAVOURITE_WINDOW_SECONDS = 600
 PAIRING_TTL = timedelta(minutes=30)
 OFFLINE_AFTER = timedelta(minutes=2)
 PAIRING_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -93,14 +98,7 @@ class SongOrderService:
 
     def _check_length(self, length: int | None, chosen: NextBreak | None) -> None:
         schedules = [chosen.schedule] if chosen else [s for s in self.data.schedules() if s.enabled and s.music]
-        if not length or not schedules:
-            return
-        longest = max(schedules, key=song_window_seconds)
-        if length > song_window_seconds(longest):
-            minutes, seconds = divmod(length, 60)
-            raise ValidationError(
-                f"This song is {minutes}:{seconds:02d} long and won't finish in a {longest.duration_minutes}-minute break. Pick a shorter one"
-            )
+        check_song_fits(length, schedules)
 
     def _valid_target(self, target: str) -> NextBreak | None:
         if not target:
@@ -116,6 +114,33 @@ class SongOrderService:
         picked = [r for r in self.data.queue() if r.target == chosen.key] + [request]
         if len(fill_break(picked, chosen.schedule)) < len(picked):
             raise ValidationError("That break is full. Pick another one")
+
+
+class FavouriteService:
+    def __init__(self, data: BellDataService, videos: VideoLookup) -> None:
+        self.data = data
+        self.videos = videos
+
+    async def add(self, link: str, requester: str, client_key: str) -> FavouriteSong:
+        video_id = parse_video_id(link)
+        if self.data.has_favourite(video_id):
+            raise ValidationError("That song is already in favourites")
+        if len(self.data.favourites()) >= MAX_FAVOURITES:
+            raise ValidationError("Favourites is full. Remove a song first")
+        if self.data.count_hit(f"favourite:{client_key}", FAVOURITE_WINDOW_SECONDS) > FAVOURITE_LIMIT:
+            raise ValidationError("You're adding songs too fast. Wait a few minutes")
+        info = await self.videos.lookup(video_id)
+        check_song_fits(info.length_seconds, [s for s in self.data.schedules() if s.enabled and s.music])
+        favourite = FavouriteSong(
+            video_id=video_id,
+            title=info.title,
+            channel=info.channel,
+            added_by=clean(requester, MAX_REQUESTER),
+            added_at=utcnow().isoformat(),
+            length_seconds=info.length_seconds,
+        )
+        self.data.save_favourite(favourite)
+        return favourite
 
 
 class BoardService:
@@ -160,6 +185,7 @@ class BoardService:
                 for index, r in enumerate(queue)
             ],
             "recent": snap.history[:10],
+            "favourites_count": len(snap.favourites),
         }
 
 
@@ -255,7 +281,21 @@ class DeviceService:
         on_now = current_break(snap.schedules, snap.holidays, now, zone)
         if on_now:
             ahead.insert(0, on_now)
-        return songs_for_break(snap.queue, ahead[0], ahead) if ahead else snap.queue
+        if not ahead:
+            return snap.queue
+        songs = songs_for_break(snap.queue, ahead[0], ahead)
+        if songs or not snap.favourites:
+            return songs
+        return self._favourite_fallback(ahead[0], snap.favourites, now)
+
+    def _favourite_fallback(self, upcoming: NextBreak, favourites: list[FavouriteSong], now: datetime) -> list[SongRequest]:
+        cached = self.data.auto_songs(upcoming.key)
+        if cached is not None:
+            return cached
+        picks = favourite_picks(favourites, upcoming.schedule, upcoming.key, now)
+        if not picks:
+            return []
+        return self.data.store_auto_songs(upcoming.key, picks)
 
     def played(self, device: Device, request_id: str, schedule_id: str, starts_on: str) -> bool:
         return self.data.claim_played(request_id, f"{starts_on}:{schedule_id}", device.id, utcnow())

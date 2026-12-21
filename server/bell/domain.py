@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import random
 import re
 import uuid
 from dataclasses import asdict, dataclass, field, replace
@@ -15,6 +16,7 @@ MAX_REQUESTER = 40
 MAX_DEDICATION = 120
 MAX_MESSAGE = 1000
 MAX_QUEUE = 200
+MAX_FAVOURITES = 200
 
 
 
@@ -103,6 +105,19 @@ class SongRequest:
     dedication: str
     created_at: str
     target: str = ""
+    length_seconds: int | None = None
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
+class FavouriteSong:
+    video_id: str
+    title: str
+    channel: str
+    added_by: str
+    added_at: str
     length_seconds: int | None = None
 
     def to_dict(self) -> dict:
@@ -287,6 +302,39 @@ def song_window_seconds(schedule: Schedule) -> int:
 def request_seconds(request: SongRequest) -> int:
     note = NOTE_ESTIMATE_SECONDS if request.dedication.strip() else 0
     return (request.length_seconds or SONG_ESTIMATE_SECONDS) + note
+
+
+def check_song_fits(length: int | None, schedules: list[Schedule]) -> None:
+    if not length or not schedules:
+        return
+    longest = max(schedules, key=song_window_seconds)
+    if length > song_window_seconds(longest):
+        minutes, seconds = divmod(length, 60)
+        raise ValidationError(
+            f"This song is {minutes}:{seconds:02d} long and won't finish in a {longest.duration_minutes}-minute break. Pick a shorter one"
+        )
+
+
+def favourite_picks(favourites: list[FavouriteSong], schedule: Schedule, key: str, now: datetime) -> list[SongRequest]:
+    window = song_window_seconds(schedule)
+    pool = sorted(favourites, key=lambda favourite: favourite.video_id)
+    random.Random(key).shuffle(pool)
+    candidates = [
+        SongRequest(
+            id=f"auto:{key}:{favourite.video_id}",
+            video_id=favourite.video_id,
+            title=favourite.title,
+            channel=favourite.channel,
+            requester=favourite.added_by or "Favourites",
+            dedication="",
+            created_at=now.isoformat(),
+            target=key,
+            length_seconds=favourite.length_seconds,
+        )
+        for favourite in pool
+        if (favourite.length_seconds or SONG_ESTIMATE_SECONDS) <= window
+    ]
+    return fill_break(candidates, schedule)
 
 
 def fill_break(candidates: list[SongRequest], schedule: Schedule) -> list[SongRequest]:

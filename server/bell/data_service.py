@@ -8,9 +8,10 @@ from datetime import datetime
 
 import redis
 
-from .domain import BellSound, Device, Holiday, PlayedSong, Schedule, Settings, SongRequest, starter_breaks
+from .domain import BellSound, Device, FavouriteSong, Holiday, PlayedSong, Schedule, Settings, SongRequest, starter_breaks
 
 HISTORY_SIZE = 200
+AUTO_TTL_SECONDS = 2 * 24 * 60 * 60
 
 KEYS = {
     "settings": "bell:settings",
@@ -25,6 +26,7 @@ KEYS = {
     "seeded": "bell:seeded",
     "bells": "bell:bells",
     "legacy_bell": "bell:sound",
+    "favourites": "bell:favourites",
 }
 
 
@@ -32,11 +34,19 @@ def bell_audio_key(bell_id: str) -> str:
     return f"bell:audio:{bell_id}"
 
 
+def auto_break_key(break_key: str) -> str:
+    return f"bell:auto:{break_key}"
 
-def _load(cls, raw: str | bytes | None):
+
+def auto_claimed_key(request_id: str) -> str:
+    return f"bell:auto-played:{request_id}"
+
+
+
+def _load(cls, raw: str | bytes | dict | None):
     if raw is None:
         return None
-    data = json.loads(raw)
+    data = raw if isinstance(raw, dict) else json.loads(raw)
     known = {f.name for f in fields(cls)}
     return cls(**{k: v for k, v in data.items() if k in known})
 
@@ -58,6 +68,7 @@ class Snapshot:
     queue: list[SongRequest]
     history: list[dict]
     bells: list[dict]
+    favourites: list[FavouriteSong]
 
 
 class BellDataService:
@@ -205,13 +216,50 @@ class BellDataService:
             return
         self.redis.zadd(KEYS["queue"], {first_id: second, second_id: first})
 
+    def favourites(self) -> list[FavouriteSong]:
+        items = [_load(FavouriteSong, raw) for raw in self.redis.hvals(KEYS["favourites"])]
+        return sorted(items, key=lambda favourite: favourite.added_at, reverse=True)
+
+    def has_favourite(self, video_id: str) -> bool:
+        return bool(self.redis.hexists(KEYS["favourites"], video_id))
+
+    def save_favourite(self, favourite: FavouriteSong) -> None:
+        self.redis.hset(KEYS["favourites"], favourite.video_id, _dump(favourite))
+
+    def delete_favourite(self, video_id: str) -> None:
+        self.redis.hdel(KEYS["favourites"], video_id)
+
+    def auto_songs(self, break_key: str) -> list[SongRequest] | None:
+        raw = self.redis.get(auto_break_key(break_key))
+        if raw is None:
+            return None
+        return [_load(SongRequest, item) for item in json.loads(raw)]
+
+    def store_auto_songs(self, break_key: str, picks: list[SongRequest]) -> list[SongRequest]:
+        payload = json.dumps([pick.to_dict() for pick in picks], ensure_ascii=False)
+        if self.redis.set(auto_break_key(break_key), payload, nx=True, ex=AUTO_TTL_SECONDS):
+            return picks
+        return self.auto_songs(break_key) or picks
+
+    def _auto_request(self, break_id: str, request_id: str) -> SongRequest | None:
+        return next((song for song in self.auto_songs(break_id) or [] if song.id == request_id), None)
+
     def claim_played(self, request_id: str, break_id: str, device_id: str, at: datetime) -> bool:
         raw = self.redis.hget(KEYS["requests"], request_id)
-        if raw is None or not self.redis.hdel(KEYS["requests"], request_id):
-            return False
-        played = PlayedSong(_load(SongRequest, raw), break_id, device_id, at.isoformat())
+        auto = False
+        if raw is not None:
+            if not self.redis.hdel(KEYS["requests"], request_id):
+                return False
+            request = _load(SongRequest, raw)
+        else:
+            request = self._auto_request(break_id, request_id)
+            if request is None or not self.redis.set(auto_claimed_key(request_id), "1", nx=True, ex=AUTO_TTL_SECONDS):
+                return False
+            auto = True
+        played = PlayedSong(request, break_id, device_id, at.isoformat())
         pipe = self.redis.pipeline()
-        pipe.zrem(KEYS["queue"], request_id)
+        if not auto:
+            pipe.zrem(KEYS["queue"], request_id)
         pipe.lpush(KEYS["history"], json.dumps(played.to_dict(), ensure_ascii=False))
         pipe.ltrim(KEYS["history"], 0, HISTORY_SIZE - 1)
         pipe.execute()
@@ -227,7 +275,8 @@ class BellDataService:
         pipe.hgetall(KEYS["requests"])
         pipe.lrange(KEYS["history"], 0, history_limit - 1)
         pipe.hvals(KEYS["bells"])
-        settings, schedules, holidays, devices, queue_ids, requests, history, bells = pipe.execute()
+        pipe.hvals(KEYS["favourites"])
+        settings, schedules, holidays, devices, queue_ids, requests, history, bells, favourites = pipe.execute()
         text = lambda value: value.decode() if isinstance(value, bytes) else value
         requests = {text(k): v for k, v in requests.items()}
         return Snapshot(
@@ -238,6 +287,11 @@ class BellDataService:
             queue=[r for r in (_load(SongRequest, requests.get(text(i))) for i in queue_ids) if r],
             history=[json.loads(raw) for raw in history],
             bells=_bell_list(bells),
+            favourites=sorted(
+                (_load(FavouriteSong, raw) for raw in favourites),
+                key=lambda favourite: favourite.added_at,
+                reverse=True,
+            ),
         )
 
     def history(self, limit: int = HISTORY_SIZE) -> list[dict]:

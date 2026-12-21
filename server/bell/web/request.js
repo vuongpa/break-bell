@@ -35,11 +35,12 @@ function renderHeader() {
   const next = board.next_break;
   headline.replaceChildren('Next break at ', h('span', { className: 'time' }, clock(next.starts_at, tz)));
   const day = dayLabel(next.starts_at, tz, board.now);
-  sub.textContent = [
-    day === 'today' ? untilText(next.starts_at) : day,
-    `${next.schedule.duration_minutes}-min break`,
-    `${board.queue.length} song${board.queue.length === 1 ? '' : 's'} waiting`,
-  ].join(' · ');
+  const waiting = board.queue.length
+    ? `${board.queue.length} song${board.queue.length === 1 ? '' : 's'} waiting`
+    : board.favourites_count
+      ? 'random pick from favourites'
+      : '0 songs waiting';
+  sub.textContent = [day === 'today' ? untilText(next.starts_at) : day, `${next.schedule.duration_minutes}-min break`, waiting].join(' · ');
 }
 
 function renderQueue() {
@@ -47,7 +48,13 @@ function renderQueue() {
   byId('queue-count').textContent = board.queue.length ? `${board.queue.length}` : '';
   const container = byId('queue');
   if (board.queue.length === 0) {
-    container.replaceChildren(h('p', { className: 'empty' }, 'Nothing queued yet. Be the first.'));
+    container.replaceChildren(
+      h(
+        'p',
+        { className: 'empty' },
+        board.favourites_count ? 'Nothing queued yet. Be the first — or a random favourite plays.' : 'Nothing queued yet. Be the first.',
+      ),
+    );
     return;
   }
   const slots = [];

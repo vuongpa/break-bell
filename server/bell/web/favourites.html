@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fbfaf6" />
+    <title>Break Bell · Favourites</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/base.css" />
+    <link rel="stylesheet" href="/favourites.css" />
+    <script type="module" src="/favourites.js"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="ruled" data-testid="favourites-header">
+        <a class="back" href="/" data-testid="favourites-back">← Send a song</a>
+        <h1 class="headline">Favourites</h1>
+        <p class="sub">When nobody sends a song, a break plays a random pick from here.</p>
+      </header>
+
+      <form class="sheet" id="favourite-form" data-testid="favourite-form" novalidate>
+        <label class="field">
+          <span>YouTube link</span>
+          <input class="input" name="link" type="url" inputmode="url" autocomplete="off" required placeholder="https://youtu.be/…" data-testid="favourite-link" />
+        </label>
+        <label class="field">
+          <span>Your name <em>(optional)</em></span>
+          <input class="input" name="requester" maxlength="40" autocomplete="name" placeholder="Who's adding this?" data-testid="favourite-name" />
+        </label>
+        <button class="button" id="send" data-testid="favourite-send">Add to favourites</button>
+        <p class="note" id="result" role="status" data-testid="favourite-result"></p>
+      </form>
+
+      <section class="saved">
+        <h2 class="section-title">Saved songs <span class="muted" id="count"></span></h2>
+        <p class="note" id="list-note" role="status"></p>
+        <ol class="list" id="favourites" data-testid="favourites-list"></ol>
+      </section>
+    </div>
+  </body>
+</html>

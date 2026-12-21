@@ -1,0 +1,63 @@
+.page {
+  max-width: 560px;
+  margin: 0 auto;
+  padding-bottom: var(--s7);
+}
+
+.ruled {
+  padding: var(--s6) var(--s5) var(--s4);
+  border-bottom: 1px solid var(--rule);
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: var(--s2);
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--pen);
+}
+
+.headline {
+  font: 700 28px/1.15 var(--serif);
+}
+
+.sub {
+  margin-top: var(--s2);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.sheet {
+  padding: var(--s5) var(--s5) var(--s4);
+  display: grid;
+  gap: var(--s3);
+}
+
+.sheet em {
+  font-style: normal;
+  font-weight: 400;
+}
+
+.saved {
+  padding: var(--s6) var(--s5) 0;
+  display: grid;
+  gap: var(--s4);
+}
+
+.song .icon-button {
+  margin: -8px -8px 0 0;
+}
+
+.empty {
+  color: var(--muted);
+}
+
+@media (min-width: 720px) {
+  .ruled {
+    padding-top: var(--s7);
+  }
+}

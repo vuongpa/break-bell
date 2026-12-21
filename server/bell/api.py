@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from .data_service import BellDataService, bell_data
 from .domain import MAX_BELL_BYTES, MAX_MESSAGE, Device, Holiday, Settings, ValidationError
 from .gateways import SpeechUnavailable, TextToSpeechGateway, YouTubeOEmbedGateway
-from .services import BellLibraryService, BoardService, DeviceService, OFFLINE_AFTER, QueueOrderService, ScheduleService, SongOrderService, utcnow
+from .services import BellLibraryService, BoardService, DeviceService, FavouriteService, OFFLINE_AFTER, QueueOrderService, ScheduleService, SongOrderService, utcnow
 
 ADMIN_COOKIE = "bell_admin"
 WEB = Path(__file__).with_name("web")
@@ -74,6 +74,11 @@ class OrderBody(BaseModel):
     break_id: str = Field(default="", max_length=80)
 
 
+class FavouriteBody(BaseModel):
+    link: str = Field(max_length=500)
+    requester: str = Field(default="", max_length=200)
+
+
 class LoginBody(BaseModel):
     password: str
 
@@ -126,6 +131,23 @@ async def order(body: OrderBody, request: Request, store: Data) -> dict:
         body.link, body.requester, body.dedication, client_key(request), body.break_id
     )
     return song.to_dict()
+
+
+@public.get("/favourites")
+def favourites(store: Data) -> dict:
+    return {"favourites": [favourite.to_dict() for favourite in store.favourites()]}
+
+
+@public.post("/favourites", status_code=201)
+async def add_favourite(body: FavouriteBody, request: Request, store: Data) -> dict:
+    favourite = await FavouriteService(store, YouTubeOEmbedGateway()).add(body.link, body.requester, client_key(request))
+    return favourite.to_dict()
+
+
+@public.delete("/favourites/{video_id}")
+def remove_favourite(video_id: str, store: Data) -> dict:
+    store.delete_favourite(video_id)
+    return {"ok": True}
 
 
 @public.post("/session")
@@ -342,6 +364,10 @@ def create_app() -> FastAPI:
     @app.get("/", include_in_schema=False)
     def request_page() -> FileResponse:
         return FileResponse(WEB / "request.html")
+
+    @app.get("/favourites", include_in_schema=False)
+    def favourites_page() -> FileResponse:
+        return FileResponse(WEB / "favourites.html")
 
     @app.get("/admin", include_in_schema=False)
     def admin_page() -> FileResponse:

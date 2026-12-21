@@ -237,7 +237,9 @@ function renderToday() {
 
   const upNext = board.queue.filter((s) => !hiddenRequests.has(s.id)).slice(0, 5);
   byId('today-queue').replaceChildren(
-    ...(upNext.length ? upNext.map((s) => requestRow(s)) : [h('li', { className: 'empty' }, 'Nobody has sent a song yet.')]),
+    ...(upNext.length
+      ? upNext.map((s) => requestRow(s))
+      : [h('li', { className: 'empty' }, board.favourites_count ? 'Nobody has sent a song yet. A break will play a random favourite.' : 'Nobody has sent a song yet.')]),
   );
 }
 
@@ -265,7 +267,7 @@ function renderQueue() {
           const row = requestRow(s, { movable: true, first: label !== previous || i === 0, last: !next || slotLabel(next.expected_break, board.timezone, board.now) !== label });
           return label === previous ? [row] : [h('li', { className: i ? 'slot-title' : 'slot-title first' }, label), row];
         })
-      : [h('li', { className: 'empty' }, 'No requests.')]),
+      : [h('li', { className: 'empty' }, board.favourites_count ? 'No requests. A break will play a random favourite.' : 'No requests.')]),
   );
   const groups = [];
   for (const song of board.history) {

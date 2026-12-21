@@ -401,3 +401,94 @@ def test_a_song_as_long_as_the_break_takes_the_whole_break():
 def test_an_order_keeps_the_song_length(client):
     assert order(client, "songaaaaaaa").status_code == 201
     assert client.get("/api/board").json()["queue"][0]["length_seconds"] == 200
+
+
+def add_favourite(client, video, name="Lan", ip="1.1.1.1"):
+    return client.post(
+        "/api/favourites",
+        json={"link": f"https://youtu.be/{video}", "requester": name},
+        headers={"x-forwarded-for": ip},
+    )
+
+
+def test_favourites_can_be_added_listed_and_removed(company):
+    added = add_favourite(company, "songaaaaaaa")
+    assert added.status_code == 201
+    assert added.json()["title"] == "Bài songaaaaaaa"
+    assert added.json()["added_by"] == "Lan"
+    saved = company.get("/api/favourites").json()["favourites"]
+    assert [(f["video_id"], f["added_by"]) for f in saved] == [("songaaaaaaa", "Lan")]
+
+    duplicate = add_favourite(company, "songaaaaaaa", ip="2.2.2.2")
+    assert duplicate.status_code == 400 and "already in favourites" in duplicate.json()["detail"]
+    assert add_favourite(company, "not a link", ip="3.3.3.3").status_code == 400
+    assert add_favourite(company, "longaaaaaaa", ip="4.4.4.4").status_code == 400
+
+    assert company.delete("/api/favourites/songaaaaaaa").status_code == 200
+    assert company.get("/api/favourites").json()["favourites"] == []
+    assert company.get("/favourites").status_code == 200
+
+
+def test_a_break_with_no_orders_plays_a_random_pick_from_favourites(company, monkeypatch):
+    freeze(monkeypatch, datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc))
+    login(company)
+    for index, video in enumerate(["songaaaaaaa", "songbbbbbbb", "songccccccc", "songddddddd"]):
+        assert add_favourite(company, video, ip=f"1.1.1.{index + 1}").status_code == 201
+    assert company.get("/api/board").json()["favourites_count"] == 4
+
+    devices = [pair_device(company, f"Player {i}") for i in range(1, 4)]
+    queues = [company.get("/api/device/program", headers=h).json()["queue"] for h in devices]
+    assert all(queue == queues[0] for queue in queues)
+    assert len(queues[0]) == 2
+    assert all(song["id"].startswith("auto:2026-12-04:morning:") for song in queues[0])
+    assert all(song["requester"] == "Lan" and song["dedication"] == "" for song in queues[0])
+
+    pick = queues[0][0]["id"]
+    claims = [
+        company.post(
+            "/api/device/played",
+            json={"request_id": pick, "schedule_id": "morning", "starts_on": "2026-12-04"},
+            headers=h,
+        ).json()["claimed"]
+        for h in devices
+    ]
+    assert claims == [True, False, False]
+    recent = company.get("/api/board").json()["recent"]
+    assert recent[0]["video_id"] == queues[0][0]["video_id"]
+    assert recent[0]["break_id"] == "2026-12-04:morning"
+
+
+def test_orders_replace_the_favourite_fallback(company, monkeypatch):
+    freeze(monkeypatch, datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc))
+    login(company)
+    assert add_favourite(company, "songaaaaaaa").status_code == 201
+    assert order(company, "aaaaaaaaaaa", ip="2.2.2.2").status_code == 201
+    headers = pair_device(company, "Player 1")
+    queue = company.get("/api/device/program", headers=headers).json()["queue"]
+    assert [song["video_id"] for song in queue] == ["aaaaaaaaaaa"]
+
+
+def test_a_break_with_only_later_picks_still_plays_favourites(company, monkeypatch):
+    start = datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc)
+    freeze(monkeypatch, start)
+    login(company)
+    assert add_favourite(company, "songaaaaaaa").status_code == 201
+    assert order_for(company, "aaaaaaaaaaa", "2026-12-04:afternoon", "2.2.2.2").status_code == 201
+    headers = pair_device(company, "Player 1")
+    queue = company.get("/api/device/program", headers=headers).json()["queue"]
+    assert [song["video_id"] for song in queue] == ["songaaaaaaa"]
+
+
+def test_favourite_picks_are_stable_per_break_and_vary_across_breaks():
+    from bell.domain import FavouriteSong, favourite_picks
+
+    schedule = Schedule.parse({"time": "10:00", "weekdays": [1, 2, 3, 4, 5], "duration_minutes": 10})
+    now = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
+    favourites = [
+        FavouriteSong(f"song{i:07d}", f"Song {i}", "", "Lan", now.isoformat(), length_seconds=180) for i in range(10)
+    ]
+    first = [song.video_id for song in favourite_picks(favourites, schedule, "2026-12-04:morning", now)]
+    assert first == [song.video_id for song in favourite_picks(list(reversed(favourites)), schedule, "2026-12-04:morning", now)]
+    assert len(first) == 3
+    others = {tuple(song.video_id for song in favourite_picks(favourites, schedule, f"2026-12-0{day}:afternoon", now)) for day in range(4, 8)}
+    assert len(others) > 1
