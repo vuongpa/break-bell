@@ -28,10 +28,12 @@ def export_keys(client: redis.Redis) -> dict:
     return exported
 
 
-def import_keys(client: redis.Redis, exported: dict) -> None:
-    if client.dbsize():
-        raise RuntimeError("The target database isn't empty")
+def import_keys(client: redis.Redis, exported: dict, replace: bool = False) -> None:
+    if client.dbsize() and not replace:
+        raise RuntimeError("The target database isn't empty. Pass --replace to erase it first")
     pipe = client.pipeline()
+    if replace:
+        pipe.flushdb()
     for key, item in exported.items():
         WRITERS[item["type"]](pipe, key, item["value"])
         if item["ttl_ms"] > 0:
@@ -43,6 +45,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Back up or restore the Redis database named by REDIS_URL")
     parser.add_argument("action", choices=["export", "import"])
     parser.add_argument("file", type=Path)
+    parser.add_argument("--replace", action="store_true", help="erase the database before importing")
     args = parser.parse_args()
     client = redis.Redis.from_url(os.environ["REDIS_URL"], decode_responses=True)
     if args.action == "export":
@@ -53,7 +56,7 @@ def main() -> None:
         args.file.write_text(json.dumps(exported, ensure_ascii=False))
     else:
         exported = json.loads(args.file.read_text())
-        import_keys(client, exported)
+        import_keys(client, exported, args.replace)
     print(f"{args.action}ed {len(exported)} keys")
 
 

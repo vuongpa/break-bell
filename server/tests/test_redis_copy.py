@@ -36,3 +36,14 @@ def test_a_restore_never_overwrites_a_database_that_has_data():
         import_keys(target, export_keys(source))
 
     assert target.get("bell:settings") == "current"
+
+
+def test_a_forced_restore_replaces_the_defaults_a_fresh_app_wrote():
+    source, target = database(), database()
+    source.hset("bell:schedules", mapping={"ours": "10:00"})
+    target.hset("bell:schedules", mapping={"default": "09:00"})
+    target.set("bell:seeded", "1")
+
+    import_keys(target, export_keys(source), replace=True)
+
+    assert export_keys(target) == export_keys(source)
