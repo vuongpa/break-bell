@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import fakeredis
 import pytest
+import redis
 from fastapi.testclient import TestClient
 
 from bell import api, data_service, services
@@ -477,3 +478,46 @@ def test_favourite_picks_are_stable_per_break_and_vary_across_breaks():
     assert len(first) == 2
     others = {tuple(song.video_id for song in favourite_picks(favourites, f"2026-12-0{day}:afternoon", now)) for day in range(4, 8)}
     assert len(others) > 1
+
+
+@pytest.fixture
+def favourite_reads(monkeypatch):
+    reads = []
+
+    def spy(original):
+        def run(self, *args, **options):
+            if args[0] in ("HVALS", "HGETALL") and args[1] == "bell:favourites":
+                reads.append(args[0])
+            return original(self, *args, **options)
+
+        return run
+
+    monkeypatch.setattr(redis.Redis, "execute_command", spy(redis.Redis.execute_command))
+    monkeypatch.setattr(redis.client.Pipeline, "execute_command", spy(redis.client.Pipeline.execute_command))
+    return reads
+
+
+def test_a_full_queue_never_downloads_the_favourites(company, favourite_reads):
+    add_favourites(company, "songaaaaaaa")
+    assert order(company, "aaaaaaaaaaa").status_code == 201
+    assert order(company, "bbbbbbbbbbb").status_code == 201
+    login(company)
+    headers = pair_device(company, "Máy 1")
+    favourite_reads.clear()
+
+    company.get("/api/device/program", headers=headers)
+    company.get("/api/board")
+
+    assert favourite_reads == []
+
+
+def test_favourites_are_downloaded_once_per_break_to_fill_gaps(company, favourite_reads):
+    add_favourites(company, "songaaaaaaa", "songbbbbbbb")
+    login(company)
+    headers = pair_device(company, "Máy 1")
+    favourite_reads.clear()
+
+    queues = [company.get("/api/device/program", headers=headers).json()["queue"] for _ in range(3)]
+
+    assert [len(queue) for queue in queues] == [2, 2, 2]
+    assert len(favourite_reads) == 1

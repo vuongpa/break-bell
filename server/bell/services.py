@@ -176,7 +176,7 @@ class BoardService:
                 for index, r in enumerate(queue)
             ],
             "recent": snap.history[:10],
-            "favourites_count": len(snap.favourites),
+            "favourites_count": snap.favourites_count,
         }
 
 
@@ -275,14 +275,14 @@ class DeviceService:
         if not ahead:
             return snap.queue
         songs = songs_for_break(snap.queue, ahead[0], ahead)
-        picks = self._random_picks(ahead[0], snap.favourites, now) if len(songs) < SONGS_PER_BREAK else []
+        picks = self._random_picks(ahead[0], now) if len(songs) < SONGS_PER_BREAK else []
         return fill_break(songs, picks)
 
-    def _random_picks(self, upcoming: NextBreak, favourites: list[FavouriteSong], now: datetime) -> list[SongRequest]:
+    def _random_picks(self, upcoming: NextBreak, now: datetime) -> list[SongRequest]:
         cached = self.data.auto_songs(upcoming.key)
         if cached is not None:
             return cached
-        picks = favourite_picks(favourites, upcoming.key, now)
+        picks = favourite_picks(self.data.favourites(), upcoming.key, now)
         if not picks:
             return []
         return self.data.store_auto_songs(upcoming.key, picks)

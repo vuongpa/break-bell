@@ -12,6 +12,8 @@ from .domain import BellSound, Device, FavouriteSong, Holiday, PlayedSong, Sched
 
 HISTORY_SIZE = 200
 AUTO_TTL_SECONDS = 2 * 24 * 60 * 60
+MAX_CONNECTIONS = 5
+CONNECTION_WAIT_SECONDS = 10
 
 KEYS = {
     "settings": "bell:settings",
@@ -68,7 +70,14 @@ class Snapshot:
     queue: list[SongRequest]
     history: list[dict]
     bells: list[dict]
-    favourites: list[FavouriteSong]
+    favourites_count: int
+
+
+def redis_client(url: str) -> redis.Redis:
+    pool = redis.BlockingConnectionPool.from_url(
+        url, max_connections=MAX_CONNECTIONS, timeout=CONNECTION_WAIT_SECONDS, decode_responses=True
+    )
+    return redis.Redis(connection_pool=pool)
 
 
 class BellDataService:
@@ -275,8 +284,8 @@ class BellDataService:
         pipe.hgetall(KEYS["requests"])
         pipe.lrange(KEYS["history"], 0, history_limit - 1)
         pipe.hvals(KEYS["bells"])
-        pipe.hvals(KEYS["favourites"])
-        settings, schedules, holidays, devices, queue_ids, requests, history, bells, favourites = pipe.execute()
+        pipe.hlen(KEYS["favourites"])
+        settings, schedules, holidays, devices, queue_ids, requests, history, bells, favourites_count = pipe.execute()
         text = lambda value: value.decode() if isinstance(value, bytes) else value
         requests = {text(k): v for k, v in requests.items()}
         return Snapshot(
@@ -287,11 +296,7 @@ class BellDataService:
             queue=[r for r in (_load(SongRequest, requests.get(text(i))) for i in queue_ids) if r],
             history=[json.loads(raw) for raw in history],
             bells=_bell_list(bells),
-            favourites=sorted(
-                (_load(FavouriteSong, raw) for raw in favourites),
-                key=lambda favourite: favourite.added_at,
-                reverse=True,
-            ),
+            favourites_count=favourites_count,
         )
 
     def history(self, limit: int = HISTORY_SIZE) -> list[dict]:
@@ -314,7 +319,7 @@ def bell_data() -> BellDataService:
     if _instance is None:
         url = os.environ.get("REDIS_URL") or os.environ.get("KV_URL")
         if url:
-            client = redis.Redis.from_url(url, decode_responses=True)
+            client = redis_client(url)
         elif os.environ.get("VERCEL"):
             raise RuntimeError("REDIS_URL is missing: connect Upstash Redis to the Vercel project")
         else:
