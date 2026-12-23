@@ -44,7 +44,6 @@ class BreakBellApp implements PlayerController {
       serverUrl: this.store.settings.serverUrl,
     }),
     this.bells,
-    () => this.sync.now(),
     this.window,
     { announce: (title, body) => new Notification({ title, body, silent: true }).show() },
     this.reporter,
@@ -73,7 +72,7 @@ class BreakBellApp implements PlayerController {
       void this.reporter.flush();
       this.prepareAnnouncements();
       this.fetchBells();
-      this.songs.prepare(this.waitingSongs().map((song) => song.videoId));
+      this.songs.prepare(this.waitingSongs().map((song) => song.videoId), this.player.playing);
       this.publish();
     });
     this.sync.start();

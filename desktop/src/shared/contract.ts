@@ -51,7 +51,6 @@ export interface BreakProgram {
   label: string;
   tracks: Track[];
   stopAfterMs: number | null;
-  songsMustFinish: boolean;
   volume: number;
 }
 

@@ -23,7 +23,6 @@ export interface BreakRequest {
   label: string;
   message: string;
   stopAfterMs: number | null;
-  songsMustFinish: boolean;
   queue: readonly SongRequest[];
   volume: number;
   serverUrl: string;
@@ -69,7 +68,7 @@ export class BreakProgramComposer {
     }
 
     return {
-      program: { label: request.label, tracks, stopAfterMs: request.stopAfterMs, songsMustFinish: request.songsMustFinish, volume: request.volume },
+      program: { label: request.label, tracks, stopAfterMs: request.stopAfterMs, volume: request.volume },
       warnings,
     };
   }

@@ -26,9 +26,9 @@ export class SongAudioLibrary implements SongAudioSource {
     return existsSync(path) ? path : null;
   }
 
-  prepare(videoIds: readonly string[]): void {
+  prepare(videoIds: readonly string[], playing = false): void {
     const wanted = new Set(videoIds);
-    this.prune(wanted);
+    if (!playing) this.prune(wanted);
     for (const videoId of wanted) {
       if (this.ready(videoId) || this.scheduled.has(videoId) || this.recentlyFailed(videoId)) continue;
       this.scheduled.add(videoId);

@@ -17,7 +17,6 @@ function setup() {
       serverUrl: 'https://bell.example.com',
     }),
     { ready: (bellId) => (bellId ? `/data/bells/${bellId}` : null) },
-    () => new Date(2026, 11, 7, 8, 30),
     { play: (program) => played.push(program), stop: () => undefined, warn: () => undefined },
     { announce: () => undefined },
     new PlayedReporter({ markPlayed: async () => undefined }, (id) => recorded.push(id)),
@@ -41,17 +40,16 @@ test('a bell-only time rings and speaks but leaves the songs queued', async () =
   assert.deepEqual(recorded, []);
 });
 
-test('a music break plays the queue', async () => {
+test('a music break plays the queue to the end, however long the songs are', async () => {
   const { coordinator, played } = setup();
   await coordinator.ring(due(true));
   assert.deepEqual(played[0].tracks.map((t) => t.kind), ['bell', 'message', 'note', 'song']);
   assert.equal(played[0].tracks[0].url, 'file:///app/bell.wav');
-  assert.equal(played[0].songsMustFinish, true);
+  assert.equal(played[0].stopAfterMs, null);
 });
 
 test('a test run may cut a song short', async () => {
   const { coordinator, played } = setup();
   await coordinator.rehearse('Morning break', 'Hi', null);
   assert.equal(played[0].stopAfterMs, 60_000);
-  assert.equal(played[0].songsMustFinish, false);
 });
