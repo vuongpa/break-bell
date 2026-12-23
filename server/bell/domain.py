@@ -105,7 +105,6 @@ class SongRequest:
     dedication: str
     created_at: str
     target: str = ""
-    length_seconds: int | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -118,7 +117,6 @@ class FavouriteSong:
     channel: str
     added_by: str
     added_at: str
-    length_seconds: int | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -288,38 +286,15 @@ def upcoming_breaks(schedules: list[Schedule], holidays: list[Holiday], now: dat
     return found
 
 
-SONG_ESTIMATE_SECONDS = 240
-NOTE_ESTIMATE_SECONDS = 10
-INTRO_SECONDS = 30
+SONGS_PER_BREAK = 2
 BREAKS_AHEAD = 40
 ORDER_WINDOW_DAYS = 14
 
 
-def song_window_seconds(schedule: Schedule) -> int:
-    return max(0, schedule.duration_minutes * 60 - INTRO_SECONDS)
-
-
-def request_seconds(request: SongRequest) -> int:
-    note = NOTE_ESTIMATE_SECONDS if request.dedication.strip() else 0
-    return (request.length_seconds or SONG_ESTIMATE_SECONDS) + note
-
-
-def check_song_fits(length: int | None, schedules: list[Schedule]) -> None:
-    if not length or not schedules:
-        return
-    longest = max(schedules, key=song_window_seconds)
-    if length > song_window_seconds(longest):
-        minutes, seconds = divmod(length, 60)
-        raise ValidationError(
-            f"This song is {minutes}:{seconds:02d} long and won't finish in a {longest.duration_minutes}-minute break. Pick a shorter one"
-        )
-
-
-def favourite_picks(favourites: list[FavouriteSong], schedule: Schedule, key: str, now: datetime) -> list[SongRequest]:
-    window = song_window_seconds(schedule)
+def favourite_picks(favourites: list[FavouriteSong], key: str, now: datetime) -> list[SongRequest]:
     pool = sorted(favourites, key=lambda favourite: favourite.video_id)
     random.Random(key).shuffle(pool)
-    candidates = [
+    return [
         SongRequest(
             id=f"auto:{key}:{favourite.video_id}",
             video_id=favourite.video_id,
@@ -329,26 +304,16 @@ def favourite_picks(favourites: list[FavouriteSong], schedule: Schedule, key: st
             dedication="",
             created_at=now.isoformat(),
             target=key,
-            length_seconds=favourite.length_seconds,
         )
-        for favourite in pool
-        if (favourite.length_seconds or SONG_ESTIMATE_SECONDS) <= window
+        for favourite in pool[:SONGS_PER_BREAK]
     ]
-    return fill_break(candidates, schedule)
 
 
-def fill_break(candidates: list[SongRequest], schedule: Schedule) -> list[SongRequest]:
-    window = song_window_seconds(schedule)
-    left = window
-    taken: list[SongRequest] = []
-    for request in candidates:
-        needed = request_seconds(request)
-        if needed > window and not taken:
-            return [request]
-        if needed <= left:
-            taken.append(request)
-            left -= needed
-    return taken
+def fill_break(ordered: list[SongRequest], picks: list[SongRequest]) -> list[SongRequest]:
+    taken = ordered[:SONGS_PER_BREAK]
+    ordered_videos = {request.video_id for request in taken}
+    spare = [pick for pick in picks if pick.video_id not in ordered_videos]
+    return taken + spare[: SONGS_PER_BREAK - len(taken)]
 
 
 def songs_for_break(queue: list[SongRequest], this: NextBreak, ahead: list[NextBreak]) -> list[SongRequest]:
@@ -368,7 +333,7 @@ def estimate_slots(queue: list[SongRequest], breaks: list[NextBreak]) -> dict[st
     waiting = list(queue)
     music = [b for b in breaks if b.schedule.music]
     for index, upcoming in enumerate(music):
-        taken = fill_break(songs_for_break(waiting, upcoming, music[index:]), upcoming.schedule)
+        taken = songs_for_break(waiting, upcoming, music[index:])[:SONGS_PER_BREAK]
         for request in taken:
             slots[request.id] = upcoming
         gone = {request.id for request in taken}

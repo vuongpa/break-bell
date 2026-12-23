@@ -12,6 +12,7 @@ from .domain import (
     MAX_FAVOURITES,
     MAX_QUEUE,
     MAX_REQUESTER,
+    SONGS_PER_BREAK,
     BellSound,
     Device,
     FavouriteSong,
@@ -19,7 +20,6 @@ from .domain import (
     Schedule,
     SongRequest,
     ValidationError,
-    check_song_fits,
     clean,
     current_break,
     estimate_slots,
@@ -77,11 +77,11 @@ class SongOrderService:
             raise ValidationError("The queue is full. Try again after the next break")
         if self.data.count_hit(f"order:{client_key}", ORDER_WINDOW_SECONDS) > ORDER_LIMIT:
             raise ValidationError("You're sending songs too fast. Wait a few minutes")
+        if chosen:
+            self._check_room(chosen)
         info = await self.videos.lookup(video_id)
-        self._check_length(info.length_seconds, chosen)
         now = utcnow()
         request = SongRequest(
-            length_seconds=info.length_seconds,
             id=new_id(),
             video_id=video_id,
             title=info.title,
@@ -91,14 +91,8 @@ class SongOrderService:
             created_at=now.isoformat(),
             target=chosen.key if chosen else "",
         )
-        if chosen:
-            self._check_room(request, chosen)
         self.data.enqueue(request, now.timestamp())
         return request
-
-    def _check_length(self, length: int | None, chosen: NextBreak | None) -> None:
-        schedules = [chosen.schedule] if chosen else [s for s in self.data.schedules() if s.enabled and s.music]
-        check_song_fits(length, schedules)
 
     def _valid_target(self, target: str) -> NextBreak | None:
         if not target:
@@ -110,9 +104,8 @@ class SongOrderService:
             raise ValidationError("That break is no longer available. Pick another one")
         return chosen
 
-    def _check_room(self, request: SongRequest, chosen: NextBreak) -> None:
-        picked = [r for r in self.data.queue() if r.target == chosen.key] + [request]
-        if len(fill_break(picked, chosen.schedule)) < len(picked):
+    def _check_room(self, chosen: NextBreak) -> None:
+        if sum(r.target == chosen.key for r in self.data.queue()) >= SONGS_PER_BREAK:
             raise ValidationError("That break is full. Pick another one")
 
 
@@ -130,14 +123,12 @@ class FavouriteService:
         if self.data.count_hit(f"favourite:{client_key}", FAVOURITE_WINDOW_SECONDS) > FAVOURITE_LIMIT:
             raise ValidationError("You're adding songs too fast. Wait a few minutes")
         info = await self.videos.lookup(video_id)
-        check_song_fits(info.length_seconds, [s for s in self.data.schedules() if s.enabled and s.music])
         favourite = FavouriteSong(
             video_id=video_id,
             title=info.title,
             channel=info.channel,
             added_by=clean(requester, MAX_REQUESTER),
             added_at=utcnow().isoformat(),
-            length_seconds=info.length_seconds,
         )
         self.data.save_favourite(favourite)
         return favourite
@@ -284,15 +275,14 @@ class DeviceService:
         if not ahead:
             return snap.queue
         songs = songs_for_break(snap.queue, ahead[0], ahead)
-        if songs or not snap.favourites:
-            return songs
-        return self._favourite_fallback(ahead[0], snap.favourites, now)
+        picks = self._random_picks(ahead[0], snap.favourites, now) if len(songs) < SONGS_PER_BREAK else []
+        return fill_break(songs, picks)
 
-    def _favourite_fallback(self, upcoming: NextBreak, favourites: list[FavouriteSong], now: datetime) -> list[SongRequest]:
+    def _random_picks(self, upcoming: NextBreak, favourites: list[FavouriteSong], now: datetime) -> list[SongRequest]:
         cached = self.data.auto_songs(upcoming.key)
         if cached is not None:
             return cached
-        picks = favourite_picks(favourites, upcoming.schedule, upcoming.key, now)
+        picks = favourite_picks(favourites, upcoming.key, now)
         if not picks:
             return []
         return self.data.store_auto_songs(upcoming.key, picks)

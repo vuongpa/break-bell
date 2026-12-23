@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-import re
 from dataclasses import dataclass
 
 import httpx
@@ -13,10 +12,6 @@ from .domain import ValidationError
 class VideoInfo:
     title: str
     channel: str
-    length_seconds: int | None = None
-
-
-LENGTH_PATTERN = re.compile(r'"lengthSeconds":"(\d+)"')
 
 
 class YouTubeOEmbedGateway:
@@ -26,21 +21,12 @@ class YouTubeOEmbedGateway:
                 "https://www.youtube.com/oembed",
                 params={"format": "json", "url": f"https://www.youtube.com/watch?v={video_id}"},
             )
-            length = await self._length(client, video_id)
         if response.status_code in (401, 403):
             raise ValidationError("This video can't be played outside YouTube. Try another upload")
         if response.status_code != 200:
             raise ValidationError("Couldn't find that video on YouTube")
         body = response.json()
-        return VideoInfo(title=body.get("title") or "Untitled", channel=body.get("author_name") or "", length_seconds=length)
-
-    async def _length(self, client: httpx.AsyncClient, video_id: str) -> int | None:
-        try:
-            page = await client.get(f"https://www.youtube.com/watch?v={video_id}", headers={"Accept-Language": "en"})
-        except httpx.HTTPError:
-            return None
-        match = LENGTH_PATTERN.search(page.text) if page.status_code == 200 else None
-        return int(match.group(1)) if match and int(match.group(1)) > 0 else None
+        return VideoInfo(title=body.get("title") or "Untitled", channel=body.get("author_name") or "")
 
 
 class SpeechUnavailable(RuntimeError):

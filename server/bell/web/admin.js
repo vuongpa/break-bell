@@ -239,7 +239,7 @@ function renderToday() {
   byId('today-queue').replaceChildren(
     ...(upNext.length
       ? upNext.map((s) => requestRow(s))
-      : [h('li', { className: 'empty' }, board.favourites_count ? 'Nobody has sent a song yet. A break will play a random favourite.' : 'Nobody has sent a song yet.')]),
+      : [h('li', { className: 'empty' }, board.favourites_count ? 'Nobody has sent a song yet. A break will play random favourites.' : 'Nobody has sent a song yet.')]),
   );
 }
 
@@ -257,7 +257,7 @@ function requestRow(song, { movable = false, first = false, last = false } = {})
 
 function renderQueue() {
   const queue = board.queue.filter((s) => !hiddenRequests.has(s.id));
-  byId('queue-sub').textContent = `${queue.length} queued · about ${Math.max(1, Math.floor((board.schedules[0]?.duration_minutes ?? 10) / 4))} songs fit in a break`;
+  byId('queue-sub').textContent = `${queue.length} queued · each break plays 2 songs`;
   byId('queue-list').replaceChildren(
     ...(queue.length
       ? queue.flatMap((s, i) => {
@@ -267,7 +267,7 @@ function renderQueue() {
           const row = requestRow(s, { movable: true, first: label !== previous || i === 0, last: !next || slotLabel(next.expected_break, board.timezone, board.now) !== label });
           return label === previous ? [row] : [h('li', { className: i ? 'slot-title' : 'slot-title first' }, label), row];
         })
-      : [h('li', { className: 'empty' }, board.favourites_count ? 'No requests. A break will play a random favourite.' : 'No requests.')]),
+      : [h('li', { className: 'empty' }, board.favourites_count ? 'No requests. A break will play random favourites.' : 'No requests.')]),
   );
   const groups = [];
   for (const song of board.history) {

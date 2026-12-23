@@ -38,7 +38,7 @@ function renderHeader() {
   const waiting = board.queue.length
     ? `${board.queue.length} song${board.queue.length === 1 ? '' : 's'} waiting`
     : board.favourites_count
-      ? 'random pick from favourites'
+      ? 'random picks from favourites'
       : '0 songs waiting';
   sub.textContent = [day === 'today' ? untilText(next.starts_at) : day, `${next.schedule.duration_minutes}-min break`, waiting].join(' · ');
 }
@@ -52,7 +52,7 @@ function renderQueue() {
       h(
         'p',
         { className: 'empty' },
-        board.favourites_count ? 'Nothing queued yet. Be the first — or a random favourite plays.' : 'Nothing queued yet. Be the first.',
+        board.favourites_count ? 'Nothing queued yet. Be the first — or random favourites play.' : 'Nothing queued yet. Be the first.',
       ),
     );
     return;
