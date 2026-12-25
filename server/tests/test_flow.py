@@ -43,10 +43,12 @@ def pair_device(client, name):
     return {"Authorization": f"Bearer {response.json()['token']}"}
 
 
-def test_three_devices_share_one_queue_and_each_song_is_played_once(client):
+def test_three_devices_share_one_queue_and_each_song_is_played_once(client, monkeypatch):
+    freeze(monkeypatch, datetime(2026, 12, 7, 1, 0, tzinfo=timezone.utc))
     login(client)
     client.put("/api/admin/schedules/new", json={"time": "09:30", "weekdays": [1, 2, 3, 4, 5], "message": "Break"})
     assert order(client, "aaaaaaaaaaa").status_code == 201
+    freeze(monkeypatch, datetime(2026, 12, 7, 1, 0, 1, tzinfo=timezone.utc))
     assert order(client, "bbbbbbbbbbb", "Minh 8B").status_code == 201
 
     devices = [pair_device(client, f"Máy {i}") for i in range(1, 4)]
@@ -122,7 +124,7 @@ def test_estimate_slots_spreads_queue_over_breaks():
     schedule = Schedule.parse({"time": "09:30", "weekdays": [1, 2, 3, 4, 5], "duration_minutes": 10})
     now = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
     breaks = [next_break([schedule], [], now, "Asia/Ho_Chi_Minh"), next_break([schedule], [], now + timedelta(days=1), "Asia/Ho_Chi_Minh")]
-    queue = [SongRequest(str(i), "aaaaaaaaaaa", "t", "", "x", "", "") for i in range(3)]
+    queue = [SongRequest(str(i), "aaaaaaaaaaa", "t", "", "x", "", now.isoformat()) for i in range(3)]
     slots = estimate_slots(queue, breaks)
     assert [slots[str(i)].starts_at.day for i in range(3)] == [7, 7, 8]
 
@@ -339,6 +341,27 @@ def test_a_full_break_stops_taking_picks(company, monkeypatch):
     full = order_for(company, "ccccccccccc", "2026-12-07:morning", "1.1.1.3")
     assert full.status_code == 400 and "full" in full.json()["detail"]
     assert order_for(company, "ddddddddddd", "2026-12-07:afternoon", "1.1.1.4").status_code == 201
+
+
+def test_ordering_closes_ten_minutes_before_a_break(company, monkeypatch):
+    morning = datetime(2026, 12, 4, 3, 0, tzinfo=timezone.utc)
+    login(company)
+    headers = pair_device(company, "Player 1")
+    freeze(monkeypatch, morning - timedelta(minutes=11))
+    assert order(company, "aaaaaaaaaaa").status_code == 201
+    freeze(monkeypatch, morning - timedelta(minutes=10))
+    assert order(company, "bbbbbbbbbbb", ip="1.1.1.2").status_code == 201
+    assert order_for(company, "ccccccccccc", "2026-12-04:morning", "1.1.1.3").status_code == 400
+
+    board = company.get("/api/board").json()
+    assert board["slots"][0]["break_id"] == "2026-12-04:afternoon"
+    assert [(s["video_id"], s["expected_break"]["break_id"]) for s in board["queue"]] == [
+        ("aaaaaaaaaaa", "2026-12-04:morning"),
+        ("bbbbbbbbbbb", "2026-12-04:afternoon"),
+    ]
+    assert queued_videos(company, headers) == ["aaaaaaaaaaa"]
+    freeze(monkeypatch, morning + timedelta(minutes=1))
+    assert queued_videos(company, headers) == ["aaaaaaaaaaa"]
 
 
 def test_each_player_can_ring_start_and_end_of_work_at_its_own_time(client):

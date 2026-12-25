@@ -289,6 +289,7 @@ def upcoming_breaks(schedules: list[Schedule], holidays: list[Holiday], now: dat
 SONGS_PER_BREAK = 2
 BREAKS_AHEAD = 40
 ORDER_WINDOW_DAYS = 14
+ORDER_CUTOFF = timedelta(minutes=10)
 
 
 def favourite_picks(favourites: list[FavouriteSong], key: str, now: datetime) -> list[SongRequest]:
@@ -316,16 +317,23 @@ def fill_break(ordered: list[SongRequest], picks: list[SongRequest]) -> list[Son
     return taken + spare[: SONGS_PER_BREAK - len(taken)]
 
 
+def takes_orders(upcoming: NextBreak, at: datetime) -> bool:
+    return upcoming.starts_at - at > ORDER_CUTOFF
+
+
 def songs_for_break(queue: list[SongRequest], this: NextBreak, ahead: list[NextBreak]) -> list[SongRequest]:
     live = {b.key for b in ahead}
     chosen = [r for r in queue if r.target == this.key]
-    general = [r for r in queue if not r.target or r.target not in live]
+    general = [
+        r for r in queue
+        if (not r.target or r.target not in live) and takes_orders(this, datetime.fromisoformat(r.created_at))
+    ]
     return chosen + general
 
 
 def order_slots(breaks: list[NextBreak], now: datetime) -> list[NextBreak]:
     limit = now + timedelta(days=ORDER_WINDOW_DAYS)
-    return [b for b in breaks if b.schedule.music and b.starts_at <= limit]
+    return [b for b in breaks if b.schedule.music and b.starts_at <= limit and takes_orders(b, now)]
 
 
 def estimate_slots(queue: list[SongRequest], breaks: list[NextBreak]) -> dict[str, NextBreak]:
