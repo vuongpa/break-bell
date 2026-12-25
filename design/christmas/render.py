@@ -76,11 +76,18 @@ def add_bm(name, bm, mat, smooth=True):
 
 
 def sphere(center, radius, mat, scale=(1, 1, 1)):
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=radius)
-    obj = add_bm("sphere", bm, mat)
+    name = f"ball-{mat.name}"
+    mesh = bpy.data.meshes.get(name)
+    if mesh:
+        obj = bpy.data.objects.new("sphere", mesh)
+        bpy.context.collection.objects.link(obj)
+    else:
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1)
+        obj = add_bm("sphere", bm, mat)
+        obj.data.name = name
     obj.location = center
-    obj.scale = scale
+    obj.scale = tuple(radius * value for value in scale)
     return obj
 
 
@@ -267,8 +274,7 @@ def ornament(name, code):
     shoot(name)
 
 
-def hat():
-    reset(640, 560, 96)
+def hat_parts():
     random.seed(3)
     red = material("c1121f", 0.75)
     white = material("fbf7ef", 0.95)
@@ -313,6 +319,11 @@ def hat():
     for _ in range(360):
         direction = Vector((random.gauss(0, 1), random.gauss(0, 1), random.gauss(0, 1))).normalized()
         sphere(spine[-1] + Vector((0.02, 0, -0.12)) + direction * random.uniform(0.18, 0.3), 0.075, white)
+
+
+def hat():
+    reset(640, 560, 96)
+    hat_parts()
     lights()
     camera(3.5, (0.3, 0, 0.75), tilt=0.22)
     shoot("hat")
@@ -448,6 +459,7 @@ SCENES = {
     "cane": cane,
 }
 
-OUT.mkdir(exist_ok=True)
-for name in sys.argv[1:] or SCENES:
-    SCENES[name]()
+if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True)
+    for name in sys.argv[1:] or SCENES:
+        SCENES[name]()

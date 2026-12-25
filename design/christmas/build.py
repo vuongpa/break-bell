@@ -21,7 +21,7 @@ HAND_FONT = "Dancing+Script:wght@700"
 BROWSER = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"}
 SITE = WEB / "christmas"
 SITE_IMAGES = ["garland", "tree", "gifts", "hat", "cane"]
-SITE_THEME = ["common", "gift"]
+SITE_THEME = ["common", "gift", "wander"]
 SITE_FONT = "noel"
 IMAGE_WIDTHS = {"garland": 1100, "tree": 520, "gifts": 520, "hat": 160, "red": 96, "green": 96, "cane": 160}
 

@@ -1,0 +1,33 @@
+.dancer {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  width: 76px;
+  aspect-ratio: 360 / 424;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+.dancer.running {
+  animation: waddle 0.28s ease-in-out infinite alternate;
+}
+
+@keyframes waddle {
+  from {
+    rotate: -7deg;
+  }
+  to {
+    rotate: 7deg;
+  }
+}
+
+body:has(input:focus, textarea:focus, select:focus) .dancer {
+  opacity: 0.2;
+}
+
+@media (min-width: 720px) {
+  .dancer {
+    width: 130px;
+  }
+}
