@@ -1,0 +1,181 @@
+:root {
+  --paper: #0d1b36;
+  --pen: #b3121f;
+  --pen-soft: #fbe7e4;
+  --rule: #e6dcc8;
+  --flake: #ffffff;
+  --snow-opacity: 0.85;
+}
+
+html {
+  background: linear-gradient(#081227, #132a52 60%, #24477a) fixed;
+}
+
+body {
+  background: transparent;
+}
+
+.ruled {
+  color: #fff;
+  border-bottom: 0;
+  padding-bottom: var(--s5);
+}
+
+.date,
+.sub {
+  color: #b9cbea;
+}
+
+.sub .playing {
+  color: #fff;
+}
+
+.date::after {
+  content: ' · Merry Christmas!';
+  color: #ffd27a;
+  font-weight: 700;
+}
+
+.headline .time {
+  display: table;
+  --time-size: 76px;
+  line-height: 1.1;
+  margin-top: var(--s2);
+  color: #ffd27a;
+  text-shadow: 0 0 24px rgb(255 196 90 / 55%);
+}
+
+.headline .time::after {
+  right: -30px;
+  top: -8px;
+  width: 54px;
+  height: 48px;
+}
+
+.headline.on .time {
+  color: #8ff0b0;
+}
+
+.ruled:has(#headline)::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  bottom: -6px;
+  width: 120px;
+  height: 160px;
+  background: var(--img-tree) center bottom / contain no-repeat;
+  pointer-events: none;
+}
+
+#headline,
+#headline ~ .sub,
+#headline ~ .fav-link {
+  max-width: calc(100% - 100px);
+}
+
+.fav-link,
+.back {
+  color: #ffd27a;
+  font-weight: 600;
+}
+
+.back:hover {
+  color: #fff;
+}
+
+.sheet,
+.queue,
+.recent,
+.saved {
+  margin: var(--s4) var(--s4) 0;
+  padding: var(--s5) var(--s4) var(--s4);
+  background: #fffaf0;
+  color: #1f2633;
+  border-radius: 18px;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 35%);
+}
+
+.sheet {
+  position: relative;
+  padding-top: 40px;
+}
+
+.sheet::before {
+  content: '';
+  position: absolute;
+  inset: -12px 10px auto;
+  height: 28px;
+  background:
+    radial-gradient(ellipse 50% 46% at 50% 50%, #fff 98%, transparent) 0 0 / 46px 26px round no-repeat,
+    radial-gradient(ellipse 50% 50% at 50% 50%, #fff 98%, transparent) 23px 6px / 34px 22px round no-repeat;
+  filter: drop-shadow(0 3px 3px rgb(60 80 130 / 25%));
+}
+
+.button {
+  background: linear-gradient(#c8192a, #a50f1d);
+  box-shadow: 0 2px 0 #7a0a14;
+}
+
+.section-title {
+  color: #14603a;
+}
+
+.page {
+  padding-bottom: 210px;
+}
+
+.page::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  width: 260px;
+  height: 180px;
+  transform: translateX(-50%);
+  background: var(--img-gifts) center bottom / contain no-repeat;
+  z-index: 1;
+}
+
+body::after {
+  content: '';
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: -90px;
+  height: 140px;
+  border-radius: 50% 50% 0 0;
+  background: linear-gradient(#fff, #dbe6f7);
+}
+
+body {
+  overflow: hidden auto;
+}
+
+@media (min-width: 1000px) {
+  .ruled:has(#headline)::after {
+    display: none;
+  }
+
+  .page::before {
+    content: '';
+    position: fixed;
+    left: calc(50% - 580px);
+    bottom: 30px;
+    width: 290px;
+    height: 420px;
+    background: var(--img-tree) center bottom / contain no-repeat;
+  }
+
+  .page::after {
+    position: fixed;
+    left: auto;
+    right: calc(50% - 580px);
+    bottom: 36px;
+    width: 280px;
+    transform: none;
+  }
+
+  body::after {
+    position: fixed;
+  }
+}

@@ -1,0 +1,182 @@
+:root {
+  --paper: #fff8ee;
+  --pen: #a50f1d;
+  --pen-soft: #fbe7e4;
+  --rule: #eadfcb;
+  --flake: #c4d3e8;
+  --snow-opacity: 0.5;
+}
+
+.ruled {
+  color: #fff;
+  border-bottom: 0;
+  padding-bottom: 56px;
+}
+
+.ruled::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(50% - 50vw);
+  border-radius: 0 0 28px 28px;
+  background:
+    radial-gradient(2px 2px at 18px 22px, rgb(255 255 255 / 40%) 50%, transparent 52%) 0 0 / 56px 56px,
+    radial-gradient(3px 3px at 44px 48px, rgb(255 255 255 / 25%) 50%, transparent 52%) 0 0 / 72px 72px,
+    linear-gradient(#8d0b18, #b8131f);
+}
+
+.sub {
+  max-width: calc(100% - 48px);
+}
+
+.date,
+.sub,
+.sub .playing {
+  color: #ffdede;
+}
+
+.date::after {
+  content: ' · Merry Christmas!';
+  color: #ffe09a;
+  font-weight: 700;
+}
+
+.headline .time {
+  color: #fff;
+  --time-size: 56px;
+}
+
+.headline .time::after {
+  right: -23px;
+  top: -8px;
+  width: 44px;
+  height: 40px;
+}
+
+.headline.on .time {
+  color: #b6ffd0;
+}
+
+.fav-link,
+.back {
+  color: #ffe09a;
+  font-weight: 600;
+}
+
+.back:hover {
+  color: #fff;
+}
+
+.sheet {
+  position: relative;
+  z-index: 1;
+  margin: -36px var(--s4) 0;
+  padding: var(--s5) var(--s4) var(--s4);
+  background: #fff;
+  border-radius: 18px;
+  border-top: 6px solid #d9a441;
+  box-shadow: 0 14px 34px rgb(110 20 20 / 16%);
+}
+
+.sheet::before {
+  content: '';
+  position: absolute;
+  right: -6px;
+  top: -52px;
+  width: 44px;
+  height: 78px;
+  background: var(--img-cane) center / contain no-repeat;
+  transform: rotate(16deg);
+  pointer-events: none;
+}
+
+html.loading::before {
+  background-image: linear-gradient(90deg, transparent, #ffe09a, transparent);
+}
+
+.ruled :focus-visible {
+  outline-color: #ffe09a;
+}
+
+.button {
+  background: linear-gradient(#1c7a4a, #12603a);
+  box-shadow: 0 2px 0 #0b4228;
+}
+
+.section-title {
+  color: #a50f1d;
+}
+
+.slot-title {
+  color: #12603a;
+}
+
+.song {
+  position: relative;
+  align-items: center;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+}
+
+.song .thumb {
+  border-radius: 50%;
+  border: 3px solid #d9a441;
+  box-shadow:
+    inset 0 0 0 1px #fff,
+    0 4px 8px rgb(90 40 10 / 25%);
+}
+
+.song::before {
+  content: '';
+  position: absolute;
+  left: 25px;
+  top: calc(50% - 39px);
+  width: 14px;
+  height: 9px;
+  border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(90deg, #a87c22, #f3d37c, #a87c22);
+  z-index: 1;
+}
+
+.recent .song {
+  grid-template-columns: 40px minmax(0, 1fr);
+}
+
+.recent .song::before {
+  left: 15px;
+  top: calc(50% - 26px);
+  width: 10px;
+  height: 7px;
+}
+
+.song.mine .thumb {
+  outline: 3px solid #a50f1d;
+}
+
+.page::after {
+  content: '';
+  display: block;
+  height: 160px;
+  margin: var(--s6) var(--s5) 0;
+  background: var(--img-gifts) center bottom / contain no-repeat;
+}
+
+@media (min-width: 1000px) {
+  .page::after {
+    position: fixed;
+    right: calc(50% - 560px);
+    bottom: 24px;
+    width: 250px;
+    height: 200px;
+    margin: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    left: calc(50% - 560px);
+    bottom: 24px;
+    width: 250px;
+    height: 330px;
+    background: var(--img-tree) center bottom / contain no-repeat;
+  }
+}

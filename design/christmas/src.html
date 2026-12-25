@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Break Bell · Prototype Giáng sinh</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        height: 100vh;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        font: 13px/18px system-ui, sans-serif;
+        background: #dfe2e6;
+        color: #1f2633;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        padding: 8px 12px;
+        background: #fff;
+        border-bottom: 1px solid #c9ced6;
+      }
+      fieldset {
+        display: flex;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      button {
+        font: inherit;
+        padding: 4px 10px;
+        border: 1px solid #b9c0ca;
+        background: #f6f7f9;
+        cursor: pointer;
+        margin-left: -1px;
+      }
+      button:first-of-type {
+        border-radius: 4px 0 0 4px;
+      }
+      button:last-of-type {
+        border-radius: 0 4px 4px 0;
+      }
+      button[aria-pressed='true'] {
+        background: #1f4ea8;
+        border-color: #1f4ea8;
+        color: #fff;
+      }
+      main {
+        display: grid;
+        justify-items: center;
+        align-items: center;
+        min-height: 0;
+      }
+      iframe {
+        border: 0;
+        width: 100%;
+        height: 100%;
+        background: #fff;
+      }
+      main.mobile iframe {
+        width: 390px;
+        height: calc(100% - 24px);
+        max-height: 844px;
+        border: 1px solid #9aa3b0;
+        border-radius: 24px;
+        box-shadow: 0 12px 40px rgb(0 0 0 / 22%);
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <fieldset data-key="theme">
+        <button value="card">A · Thiệp Noel</button>
+        <button value="night">B · Đêm tuyết</button>
+        <button value="gift">C · Gói quà</button>
+      </fieldset>
+      <fieldset data-key="font">
+        <button value="noel">Chữ 1 · Cây thông</button>
+        <button value="script">Chữ 2 · Viết thiệp</button>
+        <button value="round">Chữ 3 · Kẹo ngọt</button>
+      </fieldset>
+      <fieldset data-key="page">
+        <button value="request">Request</button>
+        <button value="favourites">Favourites</button>
+      </fieldset>
+      <fieldset data-key="device">
+        <button value="desktop">Desktop</button>
+        <button value="mobile">Mobile</button>
+      </fieldset>
+    </nav>
+    <main><iframe id="view" title="Prototype"></iframe></main>
+    <script>
+      window.BUNDLE = __BUNDLE__;
+      const state = { theme: 'card', font: 'noel', page: 'request', device: 'desktop' };
+      Object.assign(state, Object.fromEntries(new URLSearchParams(location.hash.slice(1))));
+      const data = structuredClone(BUNDLE.data);
+      const view = document.getElementById('view');
+
+      function fakeServer(url, options = {}) {
+        const method = options.method ?? 'GET';
+        const body = options.body ? JSON.parse(options.body) : {};
+        const videoId = body.link?.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/)?.[1];
+        if (method === 'GET') return url === '/api/board' ? data.board : data.favourites;
+        if (method === 'DELETE') {
+          data.favourites.favourites = data.favourites.favourites.filter((item) => !url.endsWith(item.video_id));
+          return {};
+        }
+        if (!videoId) return { error: "That doesn't look like a YouTube link." };
+        const title = `Your song (${videoId})`;
+        if (url === '/api/favourites') {
+          const favourite = { video_id: videoId, title, added_by: body.requester };
+          data.favourites.favourites.unshift(favourite);
+          return favourite;
+        }
+        const request = { id: `demo-${Date.now()}`, video_id: videoId, title, requester: body.requester, dedication: body.dedication, expected_break: data.board.next_break };
+        data.board.queue.push(request);
+        return request;
+      }
+
+      window.fakeFetch = async (url, options) => {
+        const result = fakeServer(url, options);
+        return new Response(JSON.stringify(result.error ? { detail: result.error } : result), {
+          status: result.error ? 422 : 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      };
+
+      function documentFor(theme, page) {
+        const source = BUNDLE.pages[page];
+        const images = Object.entries(BUNDLE.images)
+          .map(([name, url]) => `--img-${name}:url(${url})`)
+          .join(';');
+        const boot = `window.fetch = parent.fakeFetch; window.THUMBS = parent.BUNDLE.thumbs; Date.now = () => Date.parse(parent.BUNDLE.data.board.now) + performance.now();`;
+        return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{${images}}</style><style>${source.css}</style><style>${BUNDLE.themes.common}</style><style>${BUNDLE.themes[theme]}</style><style>${BUNDLE.fonts[state.font]}</style></head>
+<body>${source.body}<script>${boot}<\/script><script type="module">${source.script}<\/script></body></html>`;
+      }
+
+      function show() {
+        for (const fieldset of document.querySelectorAll('fieldset')) {
+          for (const button of fieldset.querySelectorAll('button')) {
+            button.setAttribute('aria-pressed', String(button.value === state[fieldset.dataset.key]));
+          }
+        }
+        document.querySelector('main').className = state.device;
+        view.srcdoc = documentFor(state.theme, state.page);
+        history.replaceState(null, '', `#${new URLSearchParams(state)}`);
+      }
+
+      view.addEventListener('load', () => {
+        view.contentDocument.addEventListener('click', (event) => {
+          const link = event.target.closest('a[href^="/"]');
+          if (!link) return;
+          event.preventDefault();
+          state.page = link.getAttribute('href') === '/favourites' ? 'favourites' : 'request';
+          show();
+        });
+      });
+
+      document.querySelector('nav').addEventListener('click', (event) => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        state[button.parentElement.dataset.key] = button.value;
+        show();
+      });
+
+      show();
+    </script>
+  </body>
+</html>

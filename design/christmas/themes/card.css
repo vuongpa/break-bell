@@ -1,0 +1,130 @@
+:root {
+  --paper: #fbf6ec;
+  --pen: #b3121f;
+  --pen-soft: #fbe7e4;
+  --rule: #e9dcc6;
+  --flake: #9fb4cc;
+  --snow-opacity: 0.55;
+}
+
+.ruled {
+  border-bottom: 0;
+}
+
+.ruled::after {
+  content: '';
+  position: absolute;
+  inset: auto var(--s5) 0;
+  height: 6px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(-45deg, #b3121f 0 9px, #fff 9px 18px);
+  box-shadow: 0 1px 2px rgb(90 40 10 / 18%);
+}
+
+.date::after {
+  content: ' · Merry Christmas!';
+  color: #b3121f;
+  font-weight: 700;
+}
+
+.ruled > h1.headline:only-of-type:not(#headline)::after {
+  content: '';
+  display: inline-block;
+  width: 26px;
+  height: 34px;
+  margin-left: 8px;
+  vertical-align: -6px;
+  background: var(--img-red) center / contain no-repeat;
+}
+
+.sheet {
+  margin: var(--s5) var(--s4) 0;
+  padding: var(--s5) var(--s4) var(--s4);
+  background: #fff;
+  border: 1px solid #1b6b3a;
+  border-radius: var(--r2);
+  outline: 1px solid #e7c873;
+  outline-offset: 3px;
+  box-shadow: 0 10px 30px rgb(90 50 10 / 10%);
+}
+
+.button {
+  background: linear-gradient(#c8192a, #a50f1d);
+  box-shadow: 0 2px 0 #7a0a14;
+}
+
+.fav-link,
+.back {
+  color: #14603a;
+  font-weight: 600;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: #14603a;
+}
+
+.section-title::before {
+  content: '';
+  width: 24px;
+  height: 30px;
+  margin-top: -6px;
+  background: var(--img-green) center / contain no-repeat;
+}
+
+.section-title .muted {
+  margin-left: 0;
+}
+
+.queue .slot .list,
+.recent .list,
+.saved .list {
+  gap: var(--s3);
+}
+
+.song {
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: var(--r2);
+  padding: var(--s2);
+}
+
+.song.mine {
+  border-color: #b3121f;
+  box-shadow: 0 0 0 2px #fbe7e4;
+}
+
+.song .icon-button {
+  margin: -4px -4px 0 0;
+}
+
+.page::after {
+  content: '';
+  display: block;
+  height: 150px;
+  margin: var(--s6) var(--s5) 0;
+  background: var(--img-gifts) center bottom / contain no-repeat;
+}
+
+@media (min-width: 1000px) {
+  .page::after {
+    position: fixed;
+    right: calc(50% - 560px);
+    bottom: 24px;
+    width: 250px;
+    height: 200px;
+    margin: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    left: calc(50% - 560px);
+    bottom: 24px;
+    width: 250px;
+    height: 330px;
+    background: var(--img-tree) center bottom / contain no-repeat;
+  }
+}

@@ -1,0 +1,13 @@
+:root {
+  --display: 'Lobster', cursive;
+  --sans: 'Nunito', sans-serif;
+  --display-scale: 1.12;
+  --button-font: var(--display);
+  --button-size: 20px;
+}
+
+.headline,
+.section-title,
+.button {
+  font-weight: 400;
+}

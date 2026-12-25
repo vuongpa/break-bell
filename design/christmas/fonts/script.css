@@ -1,0 +1,13 @@
+:root {
+  --display: 'Great Vibes', cursive;
+  --sans: 'Lora', serif;
+  --display-scale: 1.45;
+  --button-font: var(--sans);
+  --button-size: 16px;
+  font-variant-numeric: lining-nums;
+}
+
+.headline,
+.section-title {
+  font-weight: 400;
+}

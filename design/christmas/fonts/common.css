@@ -1,0 +1,48 @@
+:root {
+  text-rendering: geometricPrecision;
+  --serif: var(--display);
+  --hand: 'Dancing Script', cursive;
+}
+
+.headline {
+  font-size: calc(28px * var(--display-scale));
+}
+
+.headline .time {
+  font-variant-numeric: lining-nums;
+  font-size: calc(var(--time-size, 44px) * var(--display-scale));
+}
+
+.section-title {
+  font-family: var(--display);
+  font-size: calc(20px * var(--display-scale));
+}
+
+.section-title .muted {
+  font: 400 14px var(--sans);
+}
+
+.date::after {
+  font-family: var(--display);
+  font-size: calc(15px * var(--display-scale));
+}
+
+.button {
+  font-family: var(--button-font);
+  font-size: var(--button-size);
+}
+
+.slot-title,
+.note.sent {
+  font-family: var(--sans);
+}
+
+.hand,
+.song .hand {
+  font-weight: 700;
+  font-size: 21px;
+}
+
+.textarea.hand::placeholder {
+  font-style: normal;
+}
