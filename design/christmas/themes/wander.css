@@ -5,8 +5,65 @@
   z-index: 30;
   width: 76px;
   aspect-ratio: 360 / 424;
-  pointer-events: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
   transition: opacity 0.3s;
+}
+
+.shout {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 31;
+  display: grid;
+  place-items: center;
+  width: 216px;
+  height: 142px;
+  margin: 0;
+  padding-bottom: 22px;
+  font: 400 24px/1.2 'Bangers', sans-serif;
+  letter-spacing: 1px;
+  text-align: center;
+  white-space: pre-line;
+  color: #14121a;
+  pointer-events: none;
+  animation:
+    shout-pop 0.25s cubic-bezier(0.2, 1.8, 0.4, 1) both,
+    shout-shake 0.11s 0.25s linear infinite alternate;
+}
+
+.shout::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: url(/christmas/shout.svg) center / 100% 100% no-repeat;
+  filter: drop-shadow(3px 4px 0 rgb(20 18 26 / 30%));
+}
+
+.shout.below {
+  padding: 22px 0 0;
+}
+
+.shout.below::before {
+  scale: 1 -1;
+}
+
+@keyframes shout-pop {
+  from {
+    scale: 0.3;
+    opacity: 0;
+  }
+}
+
+@keyframes shout-shake {
+  from {
+    rotate: -2deg;
+  }
+  to {
+    rotate: 2deg;
+  }
 }
 
 .dancer.running {
@@ -24,6 +81,7 @@
 
 body:has(input:focus, textarea:focus, select:focus) .dancer {
   opacity: 0.2;
+  pointer-events: none;
 }
 
 @media (min-width: 720px) {

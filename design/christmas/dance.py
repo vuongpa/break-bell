@@ -9,6 +9,7 @@ from mathutils import Matrix, Vector
 from render import GREENS, Needles, bauble, box, camera, cylinder, hat_parts, lights, material, reset, sphere, tube
 
 FRAMES = 24
+ANGRY_FRAMES = 8
 OUT = Path(__file__).parent / "data" / "frames"
 
 
@@ -69,10 +70,33 @@ def mix(a, b, k):
     return Vector(a).lerp(Vector(b), k)
 
 
-def santa(t):
+def tremble(t):
+    return 0.045 if round(t * ANGRY_FRAMES) % 2 else -0.045
+
+
+def stomp(t):
+    return 0.24 * max(0.0, math.sin(math.tau * t * 2))
+
+
+def brows(x, y, z, spread, mat, thickness):
+    for side in (-1, 1):
+        tube([(x + side * (spread + 0.17), y, z + 0.13), (x + side * (spread - 0.11), y, z - 0.05)], thickness, mat)
+
+
+def anger_mark(position, t):
+    mat = material("e0001b", 0.3, glow=0.6)
+    size = 1.15 if round(t * ANGRY_FRAMES) % 4 < 2 else 0.85
+    x, y, z = position
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            points = [(0.09, 0.34), (0.11, 0.17), (0.17, 0.11), (0.34, 0.09)]
+            tube([(x + sx * px * size, y, z + sz * pz * size) for px, pz in points], 0.05 * size, mat)
+
+
+def santa(t, angry=False):
     random.seed(5)
-    swing, bounce = beat(t)
-    hx, hz = 0.25 * swing, 0.1 * bounce
+    swing, bounce = (0.0, 0.0) if angry else beat(t)
+    hx, hz = tremble(t) if angry else 0.25 * swing, 0.1 * bounce
     red = material("c1121f", 0.55)
     white = material("fbf7ef", 0.9)
     black = material("17181d", 0.25)
@@ -80,7 +104,7 @@ def santa(t):
     gold = material("e7c873", 0.25, 1.0)
     glove = material("1b6b3a", 0.6)
     for side in (-1, 1):
-        lift = 0.32 * max(0.0, -side * swing)
+        lift = stomp(t) if angry and side == 1 else 0.32 * max(0.0, -side * swing)
         foot = Vector((side * 0.55 + side * lift * 0.5, -0.05, 0.17 + lift))
         limb([(hx + side * 0.34, 0, 0.95 + hz), (foot.x, 0, foot.z + 0.2)], 0.21, red)
         sphere(tuple(foot), 0.27, black, (1.05, 1.35, 0.68))
@@ -94,8 +118,8 @@ def santa(t):
     box((hx, -0.96, belly.z - 0.25), (0.2, 0.08, 0.14), black, 0.02)
     tube([(hx, -0.88 * math.sqrt(max(0.0, 1 - (dz / 0.94) ** 2)) - 0.01, belly.z + dz) for dz in [-0.08 + i * 0.09 for i in range(10)]], 0.085, white)
 
-    k = (swing + 1) / 2
-    for side, amount in ((1, k), (-1, 1 - k)):
+    k = 0.0 if angry else (swing + 1) / 2
+    for side, amount in ((1, k), (-1, 0.0 if angry else 1 - k)):
         shoulder = Vector((hx + side * 0.72, 0, belly.z + 0.48))
         elbow = mix((hx + side * 1.35, -0.1, belly.z + 0.2), (hx + side * 1.15, -0.2, belly.z + 1.05), amount)
         hand = mix((hx + side * 0.98, -0.45, belly.z - 0.12), (hx + side * 1.45, -0.3, belly.z + 1.85), amount)
@@ -104,9 +128,12 @@ def santa(t):
         sphere((hand.x, hand.y, hand.z + 0.14), 0.22, glove)
 
     def head():
-        sphere((hx, 0, 2.85 + hz), 0.55, skin)
+        sphere((hx, 0, 2.85 + hz), 0.55, material("e8756a", 0.6) if angry else skin)
         for side in (-1, 1):
-            arc((hx + side * 0.2, -0.54, 2.93 + hz), 0.1, 0.09, black, 0.028)
+            if angry:
+                sphere((hx + side * 0.2, -0.54, 2.92 + hz), 0.07, black)
+            else:
+                arc((hx + side * 0.2, -0.54, 2.93 + hz), 0.1, 0.09, black, 0.028)
             sphere((hx + side * 0.34, -0.45, 2.76 + hz), 0.11, material("e8736b", 0.7), (1, 0.4, 0.7))
             sphere((hx + side * 0.53, 0, 2.86 + hz), 0.13, skin)
         for _ in range(230):
@@ -117,7 +144,11 @@ def santa(t):
             y = -0.34 - math.sqrt(max(0.0, 0.3 - x * x * 0.7)) * 0.55 + v * 0.05
             sphere((hx + x, y, z + hz), random.uniform(0.08, 0.13), white)
         opening = 0.09 + 0.07 * bounce
-        sphere((hx, -0.78, 2.52 + hz), 0.16, material("6b0f14", 0.5), (1, 0.45, opening / 0.16))
+        if angry:
+            brows(hx, -0.6, 3.05 + hz, 0.2, black, 0.055)
+            arc((hx, -0.93, 2.42 + hz), 0.19, 0.12, material("6b0f14", 0.5), 0.045)
+        else:
+            sphere((hx, -0.78, 2.52 + hz), 0.16, material("6b0f14", 0.5), (1, 0.45, opening / 0.16))
         for side in (-1, 1):
             sphere((hx + side * 0.2, -0.76, 2.66 + hz), 0.2, white, (1.25, 0.55, 0.5))
         sphere((hx, -0.82, 2.76 + hz), 0.13, material("e8736b", 0.35))
@@ -125,6 +156,8 @@ def santa(t):
         group(hat_parts, location=(hx, 0.02, 3.22 + hz), scale=0.54)
 
     group(head, rotation=(0, -0.17 * swing, 0), pivot=(hx, 0, 2.35 + hz))
+    if angry:
+        anger_mark((1.2, -0.7, 3.55), t)
 
 
 def music_note(position, code, size):
@@ -135,16 +168,16 @@ def music_note(position, code, size):
     tube([(x + size * 1.1, y, z + size * 3.6), (x + size * 2.2, y, z + size * 2.9), (x + size * 2.1, y, z + size * 2.0)], size * 0.24, mat)
 
 
-def reindeer(t):
-    swing, bounce = beat(t)
-    hx = 0.12 * swing
+def reindeer(t, angry=False):
+    swing, bounce = (0.0, 0.0) if angry else beat(t)
+    hx = tremble(t) if angry else 0.12 * swing
     brown = material("8a5530", 0.75)
     light = material("e2b98c", 0.8)
     dark = material("2a1a12", 0.35)
     antler = material("c99a5b", 0.6)
     red = material("c1121f", 0.2, 0.3)
     for side in (-1, 1):
-        lift = 0.28 * max(0.0, -side * swing)
+        lift = stomp(t) if angry and side == 1 else 0.28 * max(0.0, -side * swing)
         hoof = Vector((side * 0.45 + side * lift * 0.4, -0.08, 0.14 + lift))
         limb([(hx + side * 0.3, 0, 1.0), (side * 0.5, -0.12 - lift * 0.4, 0.62 + lift * 0.6), hoof], 0.16, brown)
         sphere(tuple(hoof), 0.2, dark, (1.05, 1.25, 0.7))
@@ -153,8 +186,9 @@ def reindeer(t):
     sphere((hx + 0.05, 0.6, 1.15), 0.2, light)
     for side in (-1, 1):
         pump = 0.5 * side * swing
-        hand = Vector((hx + side * 1.12, -0.5, 1.75 + pump))
-        limb([(hx + side * 0.52, -0.1, 1.9), (hx + side * 1.05, -0.2, 1.45 + pump * 0.3), hand], 0.14, brown)
+        hand = Vector((hx + side * 0.62, -0.68, 1.22) if angry else (hx + side * 1.12, -0.5, 1.75 + pump))
+        elbow = (hx + side * 1.2, -0.2, 1.6) if angry else (hx + side * 1.05, -0.2, 1.45 + pump * 0.3)
+        limb([(hx + side * 0.52, -0.1, 1.9), elbow, hand], 0.14, brown)
         sphere(tuple(hand), 0.18, dark)
 
     def head():
@@ -162,10 +196,17 @@ def reindeer(t):
         sphere((hx, -0.45, 2.5), 0.44, light, (1.1, 0.8, 0.75))
         sphere((hx, -0.82, 2.66), 0.17, dark, (1.25, 0.9, 0.9))
         sphere((hx - 0.06, -0.97, 2.72), 0.035, material("ffffff", 0.3, glow=1.5))
-        sphere((hx, -0.74, 2.33), 0.14, material("5a1015", 0.5), (1.2, 0.6, 0.4 + 0.5 * bounce))
-        sphere((hx, -0.82, 2.28), 0.08, material("e8736b", 0.4), (1.1, 0.8, 0.7))
+        if angry:
+            arc((hx, -0.87, 2.26), 0.2, 0.13, dark, 0.045)
+        else:
+            sphere((hx, -0.74, 2.33), 0.14, material("5a1015", 0.5), (1.2, 0.6, 0.4 + 0.5 * bounce))
+            sphere((hx, -0.82, 2.28), 0.08, material("e8736b", 0.4), (1.1, 0.8, 0.7))
         for side in (-1, 1):
-            arc((hx + side * 0.25, -0.62, 2.92), 0.12, 0.1, dark, 0.035)
+            if angry:
+                x = hx + side * 0.25
+                tube([(x + side * 0.13, -0.66, 3.05), (x - side * 0.1, -0.66, 2.94), (x + side * 0.13, -0.66, 2.83)], 0.045, dark)
+            else:
+                arc((hx + side * 0.25, -0.62, 2.92), 0.12, 0.1, dark, 0.035)
             sphere((hx + side * 0.66, 0.1, 3.08), 0.24, brown, (1.1, 0.45, 0.62))
             sphere((hx + side * 0.68, 0.0, 3.08), 0.15, light, (1.1, 0.4, 0.55))
             stem = [(hx + side * 0.3, 0.05, 3.3), (hx + side * 0.48, 0.05, 3.72), (hx + side * 0.85, 0.05, 4.0), (hx + side * 0.95, 0.05, 4.34)]
@@ -181,24 +222,27 @@ def reindeer(t):
         tube([(hx - 1.27, 0.05, 4.02), (hx - 1.25 + dangle, 0.0, 3.85)], 0.012, material("e7c873", 0.25, 1.0))
 
     group(head, rotation=(0.34 * bounce - 0.08, 0.12 * swing, 0), pivot=(hx, 0, 2.2))
+    if angry:
+        anger_mark((1.35, -0.7, 3.35), t)
+        return
     for index, (side, code) in enumerate(((-1, "d9a441"), (1, "c1121f"), (1, "1b6b3a"))):
         phase = (t + index / 3) % 1
         size = 0.13 * math.sin(math.pi * min(0.98, phase + 0.02)) ** 0.4
         music_note((side * (1.45 + 0.2 * math.sin(phase * 7)) - 0.15, -0.2, 2.0 + phase * 1.9 + index * 0.12), code, size)
 
 
-def snowman(t):
-    swing, bounce = beat(t)
+def snowman(t, angry=False):
+    swing, bounce = (0.0, 0.0) if angry else beat(t)
     snow = material("f4f7fc", 0.85)
     coal = material("15161b", 0.35)
     wood = material("6b4423", 0.8)
     green = material("1b6b3a", 0.7)
-    jumping = t >= 0.5
+    jumping = not angry and t >= 0.5
     phase = (t - 0.5) * 2 if jumping else 0.0
     height = 0.8 * math.sin(math.pi * phase)
     spin = math.tau * (phase * phase * (3 - 2 * phase))
     sphere((0.1 * swing, 0, 0.82), 0.86, snow, (1.02, 0.95, 0.95))
-    mx = 0.26 * swing
+    mx = tremble(t) if angry else 0.26 * swing
     sphere((mx, 0, 1.92), 0.62, snow)
     for z in (2.1, 1.86, 1.62):
         sphere((mx, -0.6 if z == 1.86 else -0.57, z), 0.075, coal)
@@ -212,6 +256,8 @@ def snowman(t):
         if jumping:
             hand = mix(hand, (mx + side * 0.95, -0.25, 3.35), math.sin(math.pi * phase))
         elbow = shoulder.lerp(hand, 0.55) + Vector((side * 0.1, 0, -0.14))
+        if angry:
+            elbow, hand = Vector((mx + side * 1.25, -0.2, 1.9)), Vector((mx + side * 0.66, -0.55, 1.55))
         limb([shoulder, elbow, hand], 0.055, wood)
         direction = (hand - elbow).normalized()
         for turn in (-0.7, 0.0, 0.7):
@@ -227,7 +273,12 @@ def snowman(t):
             else:
                 sphere((mx + side * 0.18, -0.46, 3.0), 0.075, coal)
         cylinder((mx, -0.45, 2.86), (mx + 0.05, -1.05, 2.82), 0.11, material("ef7d1a", 0.5), 0.005)
-        if jumping:
+        if angry:
+            brows(mx, -0.52, 3.12, 0.18, coal, 0.045)
+            for index in range(7):
+                a = math.pi * (0.2 + index * 0.1)
+                sphere((mx + math.cos(a) * 0.26, -0.47, 2.47 + math.sin(a) * 0.2), 0.045, coal)
+        elif jumping:
             sphere((mx, -0.45, 2.62), 0.11, coal, (0.9, 0.5, 1.15))
         else:
             for index in range(7):
@@ -237,6 +288,8 @@ def snowman(t):
         group(hat_parts, location=(mx, 0.02, 3.22), scale=0.46)
 
     group(head, location=(0, 0, height), rotation=(0, -0.2 * swing if not jumping else 0, spin), pivot=(mx, 0, 2.88))
+    if angry:
+        anger_mark((mx + 1.05, -0.6, 3.45), t)
 
 
 def zigzag(start, end, amplitude, mat):
@@ -253,18 +306,18 @@ def across(a, b, position, half, depth, mat):
     zigzag(center - side + front, center + side + front, 0.06, mat)
 
 
-def gingerbread(t):
-    swing = math.sin(math.tau * t * 2)
+def gingerbread(t, angry=False):
+    swing = 0.0 if angry else math.sin(math.tau * t * 2)
     snap = math.tanh(2.6 * swing) / math.tanh(2.6)
     front = 1 if math.cos(math.tau * t) >= 0 else -1
     dough = material("b86f2c", 0.65)
     icing = material("fdf8ee", 0.35)
     red = material("c1121f", 0.2)
     green = material("1b8a46", 0.2)
-    hips = -0.36 * snap
+    hips = tremble(t) if angry else -0.36 * snap
     for side in (-1, 1):
         hip = Vector((hips + side * 0.3, 0, 1.1))
-        foot = Vector((side * 0.62, 0, 0.27))
+        foot = Vector((side * 0.62, 0, 0.27 + (stomp(t) if angry and side == 1 else 0.0)))
         limb([hip, foot], 0.27, dough)
         across(hip, foot, 0.74, 0.25, 0.28, icing)
     sphere((hips, 0, 1.6), 0.66, dough, (0.95, 0.52, 1.12))
@@ -274,8 +327,13 @@ def gingerbread(t):
         depth = side * front * 0.5
         shoulder = Vector((hips * 0.7 + side * 0.45, depth * 0.3, 2.0))
         hand = Vector((snap * 1.3 + side * 0.32, depth, 1.18 + 0.12 * abs(snap)))
-        limb([shoulder, shoulder.lerp(hand, 0.5) + Vector((0, depth * 0.4, 0)), hand], 0.2, dough)
-        across(shoulder.lerp(hand, 0.5), hand, 0.66, 0.18, 0.21, icing)
+        middle = shoulder.lerp(hand, 0.5) + Vector((0, depth * 0.4, 0))
+        if angry:
+            shoulder = Vector((hips + side * 0.45, -0.1, 2.0))
+            middle = Vector((hips + side * 0.82, -0.45, 1.5))
+            hand = Vector((hips - side * 0.28, -0.55 - 0.1 * side, 1.62))
+        limb([shoulder, middle, hand], 0.2, dough)
+        across(middle, hand, 0.66, 0.18, 0.21, icing)
     for side in (-1, 1):
         cylinder((hips * 0.6, -0.42, 2.18), (hips * 0.6 + side * 0.34, -0.42, 2.18), 0.03, red, 0.17)
     sphere((hips * 0.6, -0.45, 2.18), 0.085, red)
@@ -285,21 +343,29 @@ def gingerbread(t):
         sphere((hx, 0, 2.92), 0.72, dough, (1.02, 0.55, 0.96))
         for side in (-1, 1):
             open_eye((hx + side * 0.24, -0.38, 3.05), 0.15, (snap, -0.2))
+            if angry:
+                sphere((hx + side * 0.24, -0.44, 3.14), 0.17, dough, (1.05, 0.75, 0.55))
             sphere((hx + side * 0.46, -0.31, 2.8), 0.1, material("e8736b", 0.6), (1, 0.4, 0.8))
+        if angry:
+            brows(hx, -0.56, 3.22, 0.24, icing, 0.055)
+            arc((hx, -0.43, 2.56), 0.24, 0.16, icing, 0.045)
+            return
         sphere((hx, -0.36, 2.68), 0.17, material("5a1015", 0.5), (1.25, 0.45, 0.8))
         arc((hx, -0.4, 2.72), 0.26, 0.2, icing, 0.03, math.pi, math.tau)
         arc((hx, -0.2, 3.3), 0.42, 0.2, icing, 0.035, 0.25, math.pi - 0.25)
 
     group(head, rotation=(0, 0.16 * snap, 0), pivot=(hips * 0.6, 0, 2.3))
+    if angry:
+        anger_mark((1.1, -0.7, 3.5), t)
 
 
-def tree(t):
+def tree(t, angry=False):
     random.seed(11)
-    swing, bounce = beat(t)
+    swing, bounce = (0.0, 0.0) if angry else beat(t)
     crouch = 0.14 * bounce
 
     def bend(z):
-        return 0.55 * swing * max(0.0, (z - 1.0) / 3.4) ** 1.3
+        return (tremble(t) if angry else 0.0) + 0.55 * swing * max(0.0, (z - 1.0) / 3.4) ** 1.3
 
     def radius(z):
         return (1 - (z - 0.95) / 3.55) * 1.55 + 0.08
@@ -308,7 +374,7 @@ def tree(t):
     shoe = material("c1121f", 0.2)
     white = material("fbf7ef", 0.8)
     for side in (-1, 1):
-        lift = 0.34 * max(0.0, -side * swing)
+        lift = stomp(t) if angry and side == 1 else 0.34 * max(0.0, -side * swing)
         foot = Vector((side * 0.52 + side * lift * 0.6, -0.15, 0.17 + lift))
         limb([(side * 0.3 - 0.12 * swing, 0, 1.2 - crouch), (side * 0.55, -0.1, 0.68 + lift * 0.5), foot], 0.14, brown)
         sphere((foot.x + side * 0.06, foot.y - 0.08, foot.z), 0.27, shoe, (1.1, 1.3, 0.66))
@@ -337,14 +403,22 @@ def tree(t):
     front = -radius(2.45) - 0.02
     for side in (-1, 1):
         open_eye((face_x + side * 0.27, front, face_z + 0.14), 0.22, (swing, 0.3 * bounce - 0.3))
-    sphere((face_x, front - 0.02, face_z - 0.28), 0.22, material("4a0d11", 0.5), (1.3, 0.5, 0.55 + 0.5 * bounce))
-    sphere((face_x, front - 0.12, face_z - 0.36), 0.12, material("e8736b", 0.4), (1.3, 0.6, 0.6))
+    if angry:
+        brows(face_x, front - 0.3, face_z + 0.42, 0.27, material("8a5530", 0.7), 0.08)
+        sphere((face_x, front + 0.02, face_z - 0.33), 0.34, material("e2b98c", 0.8), (1.25, 0.4, 0.75))
+        arc((face_x, front - 0.2, face_z - 0.44), 0.27, 0.19, material("4a0d11", 0.5), 0.06)
+    else:
+        sphere((face_x, front - 0.02, face_z - 0.28), 0.22, material("4a0d11", 0.5), (1.3, 0.5, 0.55 + 0.5 * bounce))
+        sphere((face_x, front - 0.12, face_z - 0.36), 0.12, material("e8736b", 0.4), (1.3, 0.6, 0.6))
 
     for side in (-1, 1):
         wave = 0.6 * side * swing
         shoulder = Vector((bend(2.0) + side * 0.95, -0.3, 2.0 - crouch))
         hand = Vector((bend(2.6) + side * 1.75, -0.45, 2.45 + wave - crouch))
-        limb([shoulder, shoulder.lerp(hand, 0.5) + Vector((side * 0.1, 0, -0.2)), hand], 0.09, brown)
+        elbow = shoulder.lerp(hand, 0.5) + Vector((side * 0.1, 0, -0.2))
+        if angry:
+            elbow, hand = Vector((side * 1.85, -0.4, 1.95)), Vector((side * 1.15, -1.0, 1.45))
+        limb([shoulder, elbow, hand], 0.09, brown)
         sphere(tuple(hand), 0.2, white)
         sphere((hand.x - side * 0.02, hand.y - 0.05, hand.z + 0.17), 0.09, white)
 
@@ -366,8 +440,10 @@ def tree(t):
         mesh.materials.append(material("f5c451", 0.2, 0.9, 0.35))
         bpy.context.collection.objects.link(bpy.data.objects.new("star", mesh))
 
-    hop = 0.3 * abs(math.sin(math.tau * t * 2 - 0.9))
-    group(star, location=(bend(4.6), 0, 4.55 + hop - crouch), rotation=(0, 0.45 * math.sin(math.tau * t * 2 - 0.6), 0))
+    if angry:
+        anger_mark((1.4, -0.9, 3.6), t)
+    hop = 0.0 if angry else 0.3 * abs(math.sin(math.tau * t * 2 - 0.9))
+    group(star, location=(bend(4.6), 0, 4.55 + hop - crouch), rotation=(0, 0.3 if angry else 0.45 * math.sin(math.tau * t * 2 - 0.6), 0))
 
 
 DANCERS = {"santa": santa, "reindeer": reindeer, "snowman": snowman, "gingerbread": gingerbread, "tree": tree}
@@ -376,20 +452,21 @@ DANCERS = {"santa": santa, "reindeer": reindeer, "snowman": snowman, "gingerbrea
 TALL = {"snowman": 5.9, "tree": 5.9}
 
 
-def frame(name, index):
+def frame(name, index, angry):
     reset(360, 424, 24)
-    DANCERS[name](index / FRAMES)
+    DANCERS[name](index / (ANGRY_FRAMES if angry else FRAMES), angry)
     lights()
     view = TALL.get(name, 5.3)
     camera(view, (0, 0, view / 2 - 0.37), tilt=0.1)
-    folder = OUT / name
+    folder = OUT / (f"{name}-angry" if angry else name)
     folder.mkdir(parents=True, exist_ok=True)
     bpy.context.scene.render.filepath = str(folder / f"{index:02d}.png")
     bpy.ops.render.render(write_still=True)
 
 
+angry = "angry" in sys.argv
 names = [value for value in sys.argv[1:] if value in DANCERS] or list(DANCERS)
-indexes = [int(value) for value in sys.argv[1:] if value.isdigit()] or range(FRAMES)
+indexes = [int(value) for value in sys.argv[1:] if value.isdigit()] or range(ANGRY_FRAMES if angry else FRAMES)
 for name in names:
     for index in indexes:
-        frame(name, index)
+        frame(name, index, angry)

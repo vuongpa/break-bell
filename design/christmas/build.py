@@ -112,7 +112,7 @@ def export():
     SITE.mkdir(exist_ok=True)
     images = ";".join(f"--img-{name}:url({site_file(f'{name}.webp', asset(name))})" for name in SITE_IMAGES)
     themes = [(ROOT / "themes" / f"{name}.css").read_text() for name in SITE_THEME]
-    font = font_set(SITE_FONT, site_file)
+    font = font_set(SITE_FONT, site_file) + "\n" + faces("Bangers", site_file)
     css = "\n".join([f":root{{{images}}}", *themes, font])
     (SITE / "christmas.css").write_text(css)
 

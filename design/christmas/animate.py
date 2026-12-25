@@ -28,14 +28,19 @@ def shadowed(path):
     return shadow
 
 
+def save_site(name, frames, duration):
+    small = [frame.resize(SITE_SIZE, Image.LANCZOS) for frame in frames]
+    small[0].save(SITE / f"dance-{name}.webp", save_all=True, append_images=small[1:], duration=duration, loop=0, quality=80, method=4)
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     cards = []
     for name, title in TITLES.items():
         frames = [shadowed(path) for path in sorted((FRAMES / name).glob("*.png"))]
         frames[0].save(OUT / f"{name}.webp", save_all=True, append_images=frames[1:], duration=DURATION, loop=0, quality=80, method=4)
-        small = [frame.resize(SITE_SIZE, Image.LANCZOS) for frame in frames]
-        small[0].save(SITE / f"dance-{name}.webp", save_all=True, append_images=small[1:], duration=DURATION, loop=0, quality=80, method=4)
+        save_site(name, frames, DURATION)
+        save_site(f"{name}-angry", [shadowed(path) for path in sorted((FRAMES / f"{name}-angry").glob("*.png"))], DURATION)
         flat = [Image.alpha_composite(Image.new("RGBA", frame.size, (255, 248, 238, 255)), frame).convert("RGB") for frame in frames]
         flat[0].save(OUT / f"{name}.gif", save_all=True, append_images=flat[1:], duration=DURATION, loop=0, optimize=True)
         data = base64.b64encode((OUT / f"{name}.webp").read_bytes()).decode()
