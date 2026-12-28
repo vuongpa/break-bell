@@ -29,6 +29,22 @@ function here(dancer) {
   return { x: x || 0, y: y || 0 };
 }
 
+function shuffle(list) {
+  return list
+    .map((item) => [Math.random(), item])
+    .sort(([a], [b]) => a - b)
+    .map(([, item]) => item);
+}
+
+function dealer(actions) {
+  let deck = [];
+  return (current) => {
+    if (!deck.length) deck = shuffle(actions);
+    const next = deck.findIndex((action) => action !== current);
+    return deck.splice(Math.max(next, 0), 1)[0];
+  };
+}
+
 function shout(dancer) {
   const bubble = h('p', { className: 'shout', 'data-testid': 'shout', role: 'status' }, SHOUT);
   document.body.append(bubble);
@@ -70,11 +86,13 @@ function join({ calm, angry, id, turns }) {
     dancer.classList.remove('running');
     dancer.style.translate = position(stop);
     dancer.style.scale = '1 1';
-    dancer.src = angry;
+    if (angry) dancer.src = angry;
+    dancer.classList.toggle('sulking', !angry);
     const bubble = shout(dancer);
     setTimeout(() => {
       bubble.remove();
-      dancer.src = calm;
+      if (angry) dancer.src = calm;
+      dancer.classList.remove('sulking');
       sulking = false;
       wander(FLEE_SPEED);
     }, SULK_MS);
@@ -82,19 +100,46 @@ function join({ calm, angry, id, turns }) {
 
   dancer.addEventListener('pointerenter', sulk);
   dancer.addEventListener('pointerdown', sulk);
-  new Image().src = angry;
+  if (angry) new Image().src = angry;
   document.body.append(dancer);
   dancer.style.translate = position(spot(dancer));
   wander(between(60, 170));
+  return dancer;
+}
+
+function perform(id, moves, deal) {
+  const url = (action) => `/tet/staff/${id}-${action}.webp`;
+  const pause = () => (window.innerWidth < 720 ? between(20000, 45000) : between(8000, 20000));
+  let action = deal();
+  const dancer = join({ calm: url(action), id: 'dancer-staff', turns: false });
+  dancer.dataset.move = moves[action];
+  dancer.style.animationDelay = `-${between(0, 2)}s`;
+
+  function change() {
+    if (document.hidden || dancer.classList.contains('sulking')) {
+      setTimeout(change, pause());
+      return;
+    }
+    action = deal(action);
+    const image = new Image();
+    image.onload = () => {
+      dancer.src = image.src;
+      dancer.dataset.move = moves[action];
+      setTimeout(change, pause());
+    };
+    image.onerror = () => setTimeout(change, pause());
+    image.src = url(action);
+  }
+
+  setTimeout(change, pause());
 }
 
 async function joinStaff() {
   const response = await fetch('/tet/staff/index.json');
   if (!response.ok) return;
-  (await response.json()).forEach((file) => {
-    const url = `/tet/staff/${file}`;
-    join({ calm: url, angry: url, id: 'dancer-staff', turns: false });
-  });
+  const { staff, moves } = await response.json();
+  const deal = dealer(Object.keys(moves));
+  staff.forEach((id) => perform(id, moves, deal));
 }
 
 if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
