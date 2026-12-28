@@ -54,4 +54,5 @@ def main():
     (OUT / "index.html").write_text(page)
 
 
-main()
+if __name__ == "__main__":
+    main()

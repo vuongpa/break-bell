@@ -1,0 +1,123 @@
+:root {
+  --paper: #fffaec;
+  --pen: #a30d14;
+  --pen-soft: #fdeccd;
+  --rule: #efdcae;
+  --img-petals: var(--img-petals-maidao);
+  --img-crown: var(--img-maidao);
+  --img-right: var(--img-dao-tree);
+  --img-left: var(--img-mai-tree);
+}
+
+body::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  height: 108px;
+  background: var(--img-spring-strip) repeat-x center top / auto 108px;
+  pointer-events: none;
+}
+
+@media (min-width: 720px) {
+  body::before {
+    height: 128px;
+    background-size: auto 128px;
+  }
+}
+
+.ruled {
+  color: #7a0a10;
+}
+
+.ruled::before {
+  background:
+    radial-gradient(circle at 50% 118%, rgb(255 255 255 / 70%), transparent 55%),
+    linear-gradient(#ffc12e, #ffd85a);
+  border-bottom: 4px solid #c8101a;
+}
+
+.date,
+.sub {
+  color: #6e3606;
+}
+
+.date::after,
+.sub .playing,
+.headline .time,
+.fav-link,
+.back {
+  color: #a30d14;
+}
+
+.sheet {
+  border-radius: 18px;
+  border: 1px solid #efdcae;
+  border-top: 6px solid #c8101a;
+  box-shadow: 0 14px 34px rgb(150 100 0 / 18%);
+}
+
+.sheet::before {
+  content: '';
+  position: absolute;
+  right: -22px;
+  top: -20px;
+  width: 52px;
+  height: 112px;
+  background: var(--img-firecrackers) center top / contain no-repeat;
+  pointer-events: none;
+}
+
+.button {
+  background: linear-gradient(#d7141f, #a30d14);
+  color: #ffe9a8;
+  box-shadow: 0 2px 0 #6f070c;
+}
+
+.section-title {
+  color: #a30d14;
+}
+
+.slot-title,
+.slot-title.first {
+  color: #9a5b00;
+}
+
+.song {
+  padding: 8px;
+  background: #fff;
+  border-radius: 40px 14px 14px 40px;
+  border: 1px solid #f0dca6;
+}
+
+.song .thumb {
+  border-radius: 50%;
+  border: 3px solid #f5b81f;
+}
+
+.recent .song {
+  border-radius: 28px 12px 12px 28px;
+}
+
+.song.mine {
+  border: 2px solid #c8101a;
+}
+
+.page::after {
+  height: 220px;
+  background:
+    var(--img-fruit) center bottom / 44% no-repeat,
+    var(--img-mai-tree) left bottom / auto 100% no-repeat,
+    var(--img-dao-tree) right bottom / auto 100% no-repeat;
+}
+
+@media (min-width: 1000px) {
+  .page::after {
+    right: max(4px, calc(50% - 660px));
+    width: 370px;
+    height: 390px;
+    background:
+      var(--img-fruit) left bottom / 150px no-repeat,
+      var(--img-dao-tree) right bottom / 240px no-repeat;
+  }
+}

@@ -464,9 +464,10 @@ def frame(name, index, angry):
     bpy.ops.render.render(write_still=True)
 
 
-angry = "angry" in sys.argv
-names = [value for value in sys.argv[1:] if value in DANCERS] or list(DANCERS)
-indexes = [int(value) for value in sys.argv[1:] if value.isdigit()] or range(ANGRY_FRAMES if angry else FRAMES)
-for name in names:
-    for index in indexes:
-        frame(name, index, angry)
+if __name__ == "__main__":
+    angry = "angry" in sys.argv
+    names = [value for value in sys.argv[1:] if value in DANCERS] or list(DANCERS)
+    indexes = [int(value) for value in sys.argv[1:] if value.isdigit()] or range(ANGRY_FRAMES if angry else FRAMES)
+    for name in names:
+        for index in indexes:
+            frame(name, index, angry)

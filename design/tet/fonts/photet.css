@@ -1,0 +1,12 @@
+:root {
+  --display: 'Pattaya', sans-serif;
+  --sans: 'Nunito', sans-serif;
+  --display-scale: 1.15;
+  --button-font: var(--display);
+  --button-size: 22px;
+}
+
+.headline .time {
+  font-family: 'Pattaya', sans-serif;
+  font-weight: 400;
+}

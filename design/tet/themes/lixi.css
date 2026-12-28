@@ -1,0 +1,138 @@
+:root {
+  --paper: #8a0b14;
+  --pen: #a30d14;
+  --pen-soft: #fbe7e4;
+  --rule: #efd9a8;
+  --ok: #1f7a46;
+  --img-petals: var(--img-petals-gold);
+  --img-crown: var(--img-lantern);
+  --img-right: var(--img-fortune);
+  --img-left: var(--img-firecrackers);
+}
+
+body {
+  background: radial-gradient(1200px 700px at 50% 0, #c3121f, #8a0b14 70%) #8a0b14;
+}
+
+body::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  height: 124px;
+  background: var(--img-lanterns) repeat-x center top / auto 124px;
+  filter: drop-shadow(0 0 12px rgb(255 196 74 / 75%));
+  pointer-events: none;
+}
+
+.ruled .headline .time::after {
+  right: -52px;
+  top: -14px;
+  width: 42px;
+  height: 68px;
+}
+
+.page::after,
+body::after {
+  filter: drop-shadow(0 0 22px rgb(255 190 60 / 45%)) drop-shadow(0 12px 12px rgb(30 0 0 / 45%));
+}
+
+@media (min-width: 1000px) {
+  body::after {
+    height: 460px;
+  }
+}
+
+.ruled,
+.ruled:is(header) {
+  padding-top: 138px;
+  color: #fff;
+}
+
+.ruled::before {
+  display: none;
+}
+
+.date,
+.sub,
+.sub .playing {
+  color: #ffd9cf;
+}
+
+.date::after,
+.headline .time,
+.fav-link,
+.back {
+  color: #ffd56a;
+}
+
+.headline.on .time {
+  color: #b6ffd0;
+}
+
+.ruled :focus-visible {
+  outline-color: #ffd56a;
+}
+
+.sheet {
+  margin-top: -32px;
+  background: #fff6e4;
+  border-radius: 16px;
+  border: 3px solid #e9b949;
+  box-shadow: 0 18px 40px rgb(40 0 0 / 40%);
+}
+
+.sheet .input,
+.sheet .textarea,
+.sheet .select {
+  background: #fff;
+}
+
+.button {
+  background: linear-gradient(#ffdc73, #f0ab1d);
+  color: #7a0710;
+  box-shadow: 0 3px 0 #a86f08;
+}
+
+.section-title,
+.section-title .muted {
+  color: #ffd56a;
+}
+
+.slot-title,
+.slot-title.first,
+.empty,
+.queue .note,
+.saved .note {
+  color: #ffd9cf;
+}
+
+.song {
+  position: relative;
+  padding: 16px 12px 10px 10px;
+  background:
+    linear-gradient(to bottom right, transparent 49.5%, #e9b949 50%, transparent 52%) left top / 50% 14px no-repeat,
+    linear-gradient(to bottom left, transparent 49.5%, #e9b949 50%, transparent 52%) right top / 50% 14px no-repeat,
+    linear-gradient(#d81a26, #c00f1c);
+  border: 1px solid #e9b949;
+  border-radius: 12px;
+  box-shadow: 0 6px 16px rgb(40 0 0 / 30%);
+}
+
+.song-title,
+.song .hand {
+  color: #fff;
+}
+
+.song-by,
+.song.mine .song-by {
+  color: #ffd56a;
+}
+
+.song .thumb {
+  border: 2px solid #e9b949;
+}
+
+.song.mine {
+  border: 3px solid #ffd56a;
+}

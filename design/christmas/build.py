@@ -137,7 +137,8 @@ def main():
     print(f"index.html {len(output.encode()) // 1024} KB")
 
 
-if sys.argv[1:] == ["export"]:
-    export()
-else:
-    main()
+if __name__ == "__main__":
+    if sys.argv[1:] == ["export"]:
+        export()
+    else:
+        main()

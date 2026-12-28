@@ -1,0 +1,12 @@
+:root {
+  --display: 'Lobster', cursive;
+  --sans: 'Mali', cursive;
+  --display-scale: 1.1;
+  --button-font: var(--display);
+  --button-size: 22px;
+}
+
+.headline .time {
+  font-family: 'Paytone One', sans-serif;
+  font-weight: 400;
+}

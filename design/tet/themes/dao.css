@@ -1,0 +1,129 @@
+:root {
+  --paper: #fdf6f0;
+  --pen: #a11238;
+  --pen-soft: #fbe4ea;
+  --rule: #ecd3d0;
+  --img-petals: var(--img-petals-dao);
+  --img-crown: var(--img-dao);
+  --img-right: var(--img-banh);
+  --img-left: var(--img-dao-tree);
+}
+
+body::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  width: min(46vw, 430px);
+  aspect-ratio: 1.22;
+  background: var(--img-dao-corner) left top / contain no-repeat;
+  pointer-events: none;
+}
+
+.ruled,
+.ruled:is(header) {
+  padding-top: 140px;
+}
+
+.ruled::before {
+  background: linear-gradient(#f8cbd4, #fdf6f0);
+}
+
+.ruled::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: calc(50% - 50vw);
+  top: 0;
+  width: min(34vw, 340px);
+  aspect-ratio: 1.22;
+  background: var(--img-dao-corner) left top / contain no-repeat;
+  transform: scaleX(-1);
+}
+
+.date,
+.sub {
+  color: #6d3440;
+}
+
+.date::after,
+.sub .playing,
+.headline .time,
+.fav-link,
+.back {
+  color: #a11238;
+}
+
+.headline {
+  color: #4a1220;
+}
+
+.sheet {
+  margin-top: -28px;
+  border: 2px solid #a11238;
+  outline: 1px solid #a11238;
+  outline-offset: 4px;
+  border-radius: 4px;
+  box-shadow: 0 14px 34px rgb(120 20 50 / 14%);
+}
+
+@media (min-width: 720px) {
+  .sheet::before,
+  .sheet::after {
+    position: absolute;
+    top: -6px;
+    width: 66px;
+    padding: 14px 0;
+    white-space: pre;
+    text-align: center;
+    font: 700 19px/40px var(--display);
+    color: #ffe29a;
+    background: linear-gradient(#c3122c, #9d0b22);
+    border: 3px double #e9bd55;
+    box-shadow: 0 8px 18px rgb(120 20 50 / 25%);
+  }
+
+  .sheet::before {
+    content: 'Tân\A niên\A hạnh\A phúc\A bình\A an\A tiến';
+    left: -92px;
+  }
+
+  .sheet::after {
+    content: 'Xuân\A nhật\A vinh\A hoa\A phú\A quý\A lai';
+    right: -92px;
+  }
+}
+
+.button {
+  background: linear-gradient(#c3122c, #9d0b22);
+  color: #ffe9b0;
+  border-radius: 4px;
+  box-shadow: 0 2px 0 #6b0617;
+}
+
+.section-title {
+  color: #a11238;
+  text-align: center;
+}
+
+.slot-title,
+.slot-title.first {
+  color: #6d3440;
+}
+
+.song {
+  padding: 8px 12px 8px 8px;
+  background: #fff;
+  border: 1px solid #ecd3d0;
+  border-left: 6px solid #a11238;
+  border-radius: 4px;
+}
+
+.song .thumb {
+  border-radius: 6px;
+}
+
+.song.mine {
+  background: #fdeaee;
+}

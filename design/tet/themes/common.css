@@ -1,0 +1,135 @@
+html {
+  min-height: 100%;
+}
+
+body {
+  min-height: 100vh;
+  position: relative;
+  overflow-x: hidden;
+}
+
+.page {
+  position: relative;
+  z-index: 1;
+}
+
+html::after {
+  content: '';
+  position: fixed;
+  z-index: 3;
+  inset: -720px -40px 0;
+  pointer-events: none;
+  opacity: 0.8;
+  background: var(--img-petals) 0 0 / 720px 720px;
+  animation: petals 30s linear infinite;
+}
+
+@keyframes petals {
+  to {
+    transform: translate(-40px, 720px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html::after {
+    display: none;
+  }
+}
+
+.ruled,
+.ruled:is(header) {
+  position: relative;
+  border-bottom: 0;
+  padding-top: 124px;
+  padding-bottom: 56px;
+  text-align: center;
+}
+
+.sub {
+  margin-inline: auto;
+}
+
+.ruled::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(50% - 50vw);
+}
+
+.date::after {
+  content: ' · Chúc mừng năm mới!';
+  font-weight: 700;
+}
+
+.headline .time {
+  position: relative;
+  display: inline-block;
+  --time-size: 54px;
+}
+
+.headline .time::after {
+  content: '';
+  position: absolute;
+  right: -34px;
+  top: -12px;
+  width: 44px;
+  height: 40px;
+  background: var(--img-crown) center / contain no-repeat;
+}
+
+.sheet {
+  position: relative;
+  z-index: 1;
+  margin: -36px var(--s4) 0;
+  padding: var(--s5) var(--s4) var(--s4);
+  background: var(--sheet);
+}
+
+.song {
+  align-items: center;
+}
+
+.recent .song {
+  grid-template-columns: 40px minmax(0, 1fr);
+}
+
+.page::after {
+  content: '';
+  display: block;
+  height: 170px;
+  margin: var(--s6) var(--s5) 0;
+  background: var(--img-right) center bottom / contain no-repeat;
+}
+
+@media (min-width: 1000px) {
+  .page::after {
+    position: fixed;
+    z-index: -1;
+    right: max(8px, calc(50% - 600px));
+    bottom: 16px;
+    width: 290px;
+    height: 250px;
+    margin: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    left: max(8px, calc(50% - 600px));
+    bottom: 16px;
+    width: 290px;
+    height: 390px;
+    background: var(--img-left) center bottom / contain no-repeat;
+    pointer-events: none;
+  }
+}
+
+img.dancer {
+  width: 60px;
+}
+
+@media (min-width: 720px) {
+  img.dancer {
+    width: 120px;
+  }
+}
