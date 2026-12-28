@@ -319,3 +319,11 @@ class ScheduleService:
             raise ValidationError("That bell was removed. Pick another one")
         self.data.save_schedule(schedule)
         return schedule
+
+    def apply_bell(self, bell_id: str) -> int:
+        if bell_id and not self.data.has_bell(bell_id):
+            raise ValidationError("That bell was removed. Pick another one")
+        schedules = self.data.schedules()
+        for schedule in schedules:
+            self.data.save_schedule(replace(schedule, bell_id=bell_id))
+        return len(schedules)

@@ -768,6 +768,24 @@
   color: var(--muted);
 }
 
+.voice.bell {
+  grid-template-columns: minmax(0, 1fr) auto 44px 44px;
+}
+
+.voice .bell-apply {
+  padding: 10px 2px;
+  border: 0;
+  background: none;
+  color: var(--pen);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.voice .bell-apply:hover {
+  text-decoration: underline;
+}
+
 .icon,
 .icon svg {
   display: block;

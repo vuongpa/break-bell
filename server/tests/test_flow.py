@@ -195,6 +195,23 @@ def test_each_break_rings_a_bell_from_the_server_library(client):
     assert client.get(f"/api/device/bells/{gong['id']}", headers=headers).status_code == 404
 
 
+def test_one_button_rings_the_same_bell_on_every_break(client):
+    login(client)
+    gong = client.post("/api/admin/bells", files={"file": ("Gong.wav", b"RIFF-gong", "audio/wav")}).json()
+    client.put("/api/admin/schedules/morning", json={"time": "10:00", "label": "Morning", "weekdays": [1], "bell_id": gong["id"]})
+    client.put("/api/admin/schedules/afternoon", json={"time": "15:00", "label": "Afternoon", "weekdays": [1]})
+
+    applied = client.put("/api/admin/schedules/bell", json={"bell_id": gong["id"]}).json()
+    assert applied["applied"] == 2
+    assert {s["bell_id"] for s in client.get("/api/admin/board").json()["schedules"]} == {gong["id"]}
+
+    assert client.put("/api/admin/schedules/bell", json={"bell_id": ""}).json()["applied"] == 2
+    assert {s["bell_id"] for s in client.get("/api/admin/board").json()["schedules"]} == {""}
+
+    assert client.put("/api/admin/schedules/bell", json={"bell_id": "000000000000.mp3"}).status_code == 400
+    assert {s["bell_id"] for s in client.get("/api/admin/board").json()["schedules"]} == {""}
+
+
 def test_the_old_single_bell_moves_into_the_library_for_every_break():
     import base64
     import json

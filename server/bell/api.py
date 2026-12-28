@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .data_service import BellDataService, bell_data
-from .domain import MAX_BELL_BYTES, MAX_MESSAGE, Device, Holiday, Settings, ValidationError
+from .domain import BELL_ID_PATTERN, MAX_BELL_BYTES, MAX_MESSAGE, Device, Holiday, Settings, ValidationError
 from .gateways import SpeechUnavailable, TextToSpeechGateway, YouTubeOEmbedGateway
 from .services import BellLibraryService, BoardService, DeviceService, FavouriteService, OFFLINE_AFTER, QueueOrderService, ScheduleService, SongOrderService, utcnow
 
@@ -175,6 +175,14 @@ def logout(response: Response) -> dict:
 @admin.get("/board")
 def admin_board(store: Data) -> dict:
     return BoardService(store).admin_board(utcnow())
+
+
+@admin.put("/schedules/bell")
+def apply_bell_to_all(body: dict, store: Data) -> dict:
+    bell_id = body.get("bell_id")
+    if not isinstance(bell_id, str) or (bell_id and not BELL_ID_PATTERN.match(bell_id)):
+        raise ValidationError("Pick a bell from the Sound page first")
+    return {"ok": True, "applied": ScheduleService(store).apply_bell(bell_id)}
 
 
 @admin.put("/schedules/{schedule_id}")

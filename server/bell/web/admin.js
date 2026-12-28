@@ -641,16 +641,37 @@ function bellRow(bell) {
   const builtIn = !bell.id;
   return h(
     'li',
-    { className: 'voice', 'data-testid': builtIn ? 'bell-built-in' : `bell-${bell.id}` },
+    { className: 'voice bell', 'data-testid': builtIn ? 'bell-built-in' : `bell-${bell.id}` },
     h(
       'div',
       { className: 'voice-pick bell-now' },
       h('span', { className: 'plus' }, icon('bell')),
       h('span', { className: 'bell-text' }, h('span', { className: 'voice-name' }, bell.name), h('small', { className: 'muted' }, bellUse(bell.id))),
     ),
+    h(
+      'button',
+      {
+        type: 'button',
+        className: 'button quiet bell-apply',
+        title: `Use ${bell.name} for every break`,
+        'aria-label': `Use ${bell.name} for every break`,
+        'data-testid': `bell-apply-${bell.id || 'built-in'}`,
+        onclick: (event) => applyBellToAll(bell, event.currentTarget),
+      },
+      'Use for all breaks',
+    ),
     h('button', { type: 'button', className: 'icon-button', title: `Play ${bell.name}`, 'aria-label': `Play ${bell.name}`, onclick: (event) => playBell(event.currentTarget, bell.id) }, icon('play')),
     builtIn ? h('span') : h('button', { type: 'button', className: 'icon-button', title: `Delete ${bell.name}`, 'aria-label': `Delete ${bell.name}`, onclick: (event) => removeBell(bell, event.currentTarget) }, icon('close')),
   );
+}
+
+function applyBellToAll(bell, button) {
+  const count = board.schedules.length;
+  if (!count) {
+    toast('No breaks yet. Add one in Breaks first.');
+    return;
+  }
+  void mutate(() => api('/api/admin/schedules/bell', { method: 'PUT', body: { bell_id: bell.id } }), `All ${count} break${count === 1 ? '' : 's'} now ring ${bell.name}`, button);
 }
 
 function renderBell() {
