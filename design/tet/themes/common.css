@@ -124,12 +124,21 @@ html::after {
   }
 }
 
-img.dancer {
+div.dancer {
   width: 60px;
 }
 
+div.dancer[data-testid='dancer-staff'] {
+  width: 64px;
+  aspect-ratio: 300 / 323;
+}
+
 @media (min-width: 720px) {
-  img.dancer {
+  div.dancer {
     width: 120px;
+  }
+
+  div.dancer[data-testid='dancer-staff'] {
+    width: 124px;
   }
 }

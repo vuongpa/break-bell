@@ -125,21 +125,21 @@ html::after {
   }
 }
 
-img.dancer {
+div.dancer {
   width: 60px;
 }
 
-img.dancer[data-testid='dancer-staff'] {
+div.dancer[data-testid='dancer-staff'] {
   width: 64px;
   aspect-ratio: 300 / 323;
 }
 
 @media (min-width: 720px) {
-  img.dancer {
+  div.dancer {
     width: 120px;
   }
 
-  img.dancer[data-testid='dancer-staff'] {
+  div.dancer[data-testid='dancer-staff'] {
     width: 124px;
   }
 }
@@ -281,6 +281,21 @@ body::before {
   transition: opacity 0.3s;
 }
 
+.dancer img {
+  display: block;
+  width: 100%;
+}
+
+.dancer[data-testid='dancer-staff']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto 20% 0;
+  height: 8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(40 20 10 / 40%), transparent);
+}
+
 .shout {
   position: fixed;
   left: 0;
@@ -336,7 +351,7 @@ body::before {
   }
 }
 
-.dancer.running {
+.dancer.running img {
   animation: waddle 0.28s ease-in-out infinite alternate;
 }
 
@@ -349,35 +364,35 @@ body::before {
   }
 }
 
-.dancer.sulking {
+.dancer.sulking img {
   animation: shout-shake 0.11s linear infinite alternate;
 }
 
-.dancer[data-move='sway']:not(.running, .sulking) {
+.dancer[data-move='sway']:not(.running, .sulking) img {
   transform-origin: 50% 100%;
   animation: move-sway 1.1s ease-in-out infinite alternate;
 }
 
-.dancer[data-move='hop']:not(.running, .sulking) {
+.dancer[data-move='hop']:not(.running, .sulking) img {
   transform-origin: 50% 100%;
   animation: move-hop 0.52s ease-in-out infinite;
 }
 
-.dancer[data-move='flip']:not(.running, .sulking) {
+.dancer[data-move='flip']:not(.running, .sulking) img {
   transform-origin: 50% 62%;
   animation: move-flip 1.6s ease-in-out infinite;
 }
 
-.dancer[data-move='squash']:not(.running, .sulking) {
+.dancer[data-move='squash']:not(.running, .sulking) img {
   transform-origin: 50% 100%;
   animation: move-squash 0.4s ease-in-out infinite alternate;
 }
 
-.dancer[data-move='spin']:not(.running, .sulking) {
+.dancer[data-move='spin']:not(.running, .sulking) img {
   animation: move-spin 2.4s ease-in-out infinite;
 }
 
-.dancer[data-move='float']:not(.running, .sulking) {
+.dancer[data-move='float']:not(.running, .sulking) img {
   animation: move-float 1.3s ease-in-out infinite alternate;
 }
 

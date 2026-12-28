@@ -58,7 +58,8 @@ function shout(dancer) {
 }
 
 function join({ calm, angry, id, turns }) {
-  const dancer = h('img', { className: 'dancer', src: calm, alt: '', draggable: false, 'data-testid': id });
+  const figure = h('img', { src: calm, alt: '', draggable: false });
+  const dancer = h('div', { className: 'dancer', 'data-testid': id }, figure);
   let rest;
   let run;
   let sulking = false;
@@ -86,12 +87,12 @@ function join({ calm, angry, id, turns }) {
     dancer.classList.remove('running');
     dancer.style.translate = position(stop);
     dancer.style.scale = '1 1';
-    if (angry) dancer.src = angry;
+    if (angry) figure.src = angry;
     dancer.classList.toggle('sulking', !angry);
     const bubble = shout(dancer);
     setTimeout(() => {
       bubble.remove();
-      if (angry) dancer.src = calm;
+      if (angry) figure.src = calm;
       dancer.classList.remove('sulking');
       sulking = false;
       wander(FLEE_SPEED);
@@ -113,7 +114,7 @@ function perform(id, moves, deal) {
   let action = deal();
   const dancer = join({ calm: url(action), id: 'dancer-staff', turns: false });
   dancer.dataset.move = moves[action];
-  dancer.style.animationDelay = `-${between(0, 2)}s`;
+  dancer.firstChild.style.animationDelay = `-${between(0, 2)}s`;
 
   function change() {
     if (document.hidden || dancer.classList.contains('sulking')) {
@@ -123,7 +124,7 @@ function perform(id, moves, deal) {
     action = deal(action);
     const image = new Image();
     image.onload = () => {
-      dancer.src = image.src;
+      dancer.firstChild.src = image.src;
       dancer.dataset.move = moves[action];
       setTimeout(change, pause());
     };
