@@ -26,11 +26,92 @@
   background: radial-gradient(closest-side, rgb(40 20 10 / 40%), transparent);
 }
 
+.dancer[data-action='sleep']::before,
+.dancer[data-action='crawl']::before,
+.dancer[data-action='slither']::before {
+  inset: auto 4% 0;
+  height: 10%;
+}
+
+.dancer[data-action='climb']::before {
+  display: none;
+}
+
+.dancer.strip img {
+  aspect-ratio: 300 / 323;
+  object-fit: cover;
+  object-position: 0 0;
+}
+
+.prop {
+  position: fixed;
+  display: block;
+  margin: 0;
+  pointer-events: none;
+  animation: prop-in 0.3s ease-out;
+  transition: opacity 0.3s;
+}
+
+.prop-dust {
+  aspect-ratio: 260 / 160;
+  object-fit: cover;
+  object-position: 0 0;
+  animation: strip 0.44s steps(4, jump-none) infinite;
+}
+
+@keyframes prop-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes strip {
+  to {
+    object-position: 100% 0;
+  }
+}
+
+.pow {
+  position: fixed;
+  z-index: 40;
+  margin: 0;
+  font: 400 20px/1 'Bangers', sans-serif;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  color: #d7141f;
+  -webkit-text-stroke: 4px #fff;
+  paint-order: stroke fill;
+  filter: drop-shadow(1px 2px 0 rgb(20 18 26 / 35%));
+  pointer-events: none;
+  animation: pow 0.95s ease-out both;
+}
+
+@keyframes pow {
+  from {
+    scale: 0.3;
+    opacity: 0;
+  }
+  18% {
+    scale: 1.2;
+    opacity: 1;
+  }
+  35%,
+  75% {
+    scale: 1;
+    opacity: 1;
+  }
+  to {
+    translate: 0 -14px;
+    opacity: 0;
+  }
+}
+
 .shout {
   position: fixed;
   left: 0;
   top: 0;
-  z-index: 31;
+  z-index: 45;
   display: grid;
   place-items: center;
   width: 216px;
@@ -126,6 +207,17 @@
   animation: move-float 1.3s ease-in-out infinite alternate;
 }
 
+.dancer[data-move='breathe']:not(.running, .sulking) img {
+  transform-origin: 50% 100%;
+  animation: move-breathe 2.08s ease-in-out infinite;
+}
+
+@keyframes move-breathe {
+  50% {
+    transform: scale(1.02, 0.96);
+  }
+}
+
 @keyframes move-sway {
   from {
     transform: rotate(-6deg);
@@ -180,7 +272,7 @@
   }
 }
 
-body:has(input:focus, textarea:focus, select:focus) .dancer {
+body:has(input:focus, textarea:focus, select:focus) :is(.dancer, .prop, .pow) {
   opacity: 0.2;
   pointer-events: none;
 }
@@ -188,5 +280,10 @@ body:has(input:focus, textarea:focus, select:focus) .dancer {
 @media (min-width: 720px) {
   .dancer {
     width: 130px;
+  }
+
+  .pow {
+    font-size: 32px;
+    -webkit-text-stroke-width: 6px;
   }
 }
