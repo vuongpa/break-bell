@@ -4,6 +4,8 @@ const DANCERS = ["goat", "lion", "ongdia", "chung", "lixi"];
 const SHOUT = 'BẠN BỎ TÔI RA,\nBỎ RA!!!!!';
 const SULK_MS = 2000;
 const FLEE_SPEED = 420;
+const STAFF_ON_WIDE = 6;
+const STAFF_ON_NARROW = 3;
 
 function between(min, max) {
   return min + Math.random() * (max - min);
@@ -41,10 +43,8 @@ function shout(dancer) {
   return bubble;
 }
 
-function join(name) {
-  const calm = `/tet/dance-${name}.webp`;
-  const angry = `/tet/dance-${name}-angry.webp`;
-  const dancer = h('img', { className: 'dancer', src: calm, alt: '', draggable: false, 'data-testid': `dancer-${name}` });
+function join({ calm, angry, id, turns }) {
+  const dancer = h('img', { className: 'dancer', src: calm, alt: '', draggable: false, 'data-testid': id });
   let rest;
   let run;
   let sulking = false;
@@ -52,7 +52,7 @@ function join(name) {
   function wander(speed) {
     const from = here(dancer);
     const to = spot(dancer);
-    dancer.style.scale = to.x < from.x ? '-1 1' : '1 1';
+    dancer.style.scale = turns && to.x < from.x ? '-1 1' : '1 1';
     dancer.style.translate = position(to);
     dancer.classList.add('running');
     const duration = (Math.hypot(to.x - from.x, to.y - from.y) / speed) * 1000;
@@ -90,7 +90,24 @@ function join(name) {
   wander(between(60, 170));
 }
 
+async function joinStaff() {
+  const response = await fetch('/tet/staff/index.json');
+  if (!response.ok) return;
+  const count = window.matchMedia('(min-width: 720px)').matches ? STAFF_ON_WIDE : STAFF_ON_NARROW;
+  const picks = (await response.json())
+    .map((file) => ({ file, order: Math.random() }))
+    .sort((a, b) => a.order - b.order)
+    .slice(0, count);
+  picks.forEach(({ file }) => {
+    const url = `/tet/staff/${file}`;
+    join({ calm: url, angry: url, id: 'dancer-staff', turns: false });
+  });
+}
+
 if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
   void document.fonts.load('24px Bangers', SHOUT);
-  DANCERS.forEach(join);
+  DANCERS.forEach((name) =>
+    join({ calm: `/tet/dance-${name}.webp`, angry: `/tet/dance-${name}-angry.webp`, id: `dancer-${name}`, turns: true }),
+  );
+  void joinStaff();
 }
