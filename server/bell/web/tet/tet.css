@@ -1,4 +1,4 @@
-:root{--img-dao:url(/tet/dao.webp);--img-banh:url(/tet/banh.webp);--img-dao-tree:url(/tet/dao-tree.webp);--img-dao-corner:url(/tet/dao-corner.webp);--img-petals-dao:url(/tet/petals-dao.webp)}
+:root{--img-mai-tree:url(/tet/mai-tree.webp);--img-dao-tree:url(/tet/dao-tree.webp);--img-maidao:url(/tet/maidao.webp);--img-spring-strip:url(/tet/spring-strip.webp);--img-fruit:url(/tet/fruit.webp);--img-firecrackers:url(/tet/firecrackers.webp);--img-petals-maidao:url(/tet/petals-maidao.webp)}
 html {
   min-height: 100%;
 }
@@ -136,52 +136,47 @@ img.dancer {
 }
 
 :root {
-  --paper: #fdf6f0;
-  --pen: #a11238;
-  --pen-soft: #fbe4ea;
-  --rule: #ecd3d0;
-  --img-petals: var(--img-petals-dao);
-  --img-crown: var(--img-dao);
-  --img-right: var(--img-banh);
-  --img-left: var(--img-dao-tree);
+  --paper: #fffaec;
+  --pen: #a30d14;
+  --pen-soft: #fdeccd;
+  --rule: #efdcae;
+  --img-petals: var(--img-petals-maidao);
+  --img-crown: var(--img-maidao);
+  --img-right: var(--img-dao-tree);
+  --img-left: var(--img-mai-tree);
 }
 
 body::before {
   content: '';
   position: absolute;
   z-index: 2;
-  left: 0;
-  top: 0;
-  width: min(46vw, 430px);
-  aspect-ratio: 1.22;
-  background: var(--img-dao-corner) left top / contain no-repeat;
+  inset: 0 0 auto;
+  height: 108px;
+  background: var(--img-spring-strip) repeat-x center top / auto 108px;
   pointer-events: none;
 }
 
-.ruled,
-.ruled:is(header) {
-  padding-top: 140px;
+@media (min-width: 720px) {
+  body::before {
+    height: 128px;
+    background-size: auto 128px;
+  }
+}
+
+.ruled {
+  color: #7a0a10;
 }
 
 .ruled::before {
-  background: linear-gradient(#f8cbd4, #fdf6f0);
-}
-
-.ruled::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  right: calc(50% - 50vw);
-  top: 0;
-  width: min(34vw, 340px);
-  aspect-ratio: 1.22;
-  background: var(--img-dao-corner) left top / contain no-repeat;
-  transform: scaleX(-1);
+  background:
+    radial-gradient(circle at 50% 118%, rgb(255 255 255 / 70%), transparent 55%),
+    linear-gradient(#ffc12e, #ffd85a);
+  border-bottom: 4px solid #c8101a;
 }
 
 .date,
 .sub {
-  color: #6d3440;
+  color: #6e3606;
 }
 
 .date::after,
@@ -189,80 +184,79 @@ body::before {
 .headline .time,
 .fav-link,
 .back {
-  color: #a11238;
-}
-
-.headline {
-  color: #4a1220;
+  color: #a30d14;
 }
 
 .sheet {
-  margin-top: -28px;
-  border: 2px solid #a11238;
-  outline: 1px solid #a11238;
-  outline-offset: 4px;
-  border-radius: 4px;
-  box-shadow: 0 14px 34px rgb(120 20 50 / 14%);
+  border-radius: 18px;
+  border: 1px solid #efdcae;
+  border-top: 6px solid #c8101a;
+  box-shadow: 0 14px 34px rgb(150 100 0 / 18%);
 }
 
-@media (min-width: 720px) {
-  .sheet::before,
-  .sheet::after {
-    position: absolute;
-    top: -6px;
-    width: 66px;
-    padding: 14px 0;
-    white-space: pre;
-    text-align: center;
-    font: 700 19px/40px var(--display);
-    color: #ffe29a;
-    background: linear-gradient(#c3122c, #9d0b22);
-    border: 3px double #e9bd55;
-    box-shadow: 0 8px 18px rgb(120 20 50 / 25%);
-  }
-
-  .sheet::before {
-    content: 'Tân\A niên\A hạnh\A phúc\A bình\A an\A tiến';
-    left: -92px;
-  }
-
-  .sheet::after {
-    content: 'Xuân\A nhật\A vinh\A hoa\A phú\A quý\A lai';
-    right: -92px;
-  }
+.sheet::before {
+  content: '';
+  position: absolute;
+  right: -22px;
+  top: -20px;
+  width: 52px;
+  height: 112px;
+  background: var(--img-firecrackers) center top / contain no-repeat;
+  pointer-events: none;
 }
 
 .button {
-  background: linear-gradient(#c3122c, #9d0b22);
-  color: #ffe9b0;
-  border-radius: 4px;
-  box-shadow: 0 2px 0 #6b0617;
+  background: linear-gradient(#d7141f, #a30d14);
+  color: #ffe9a8;
+  box-shadow: 0 2px 0 #6f070c;
 }
 
 .section-title {
-  color: #a11238;
-  text-align: center;
+  color: #a30d14;
 }
 
 .slot-title,
 .slot-title.first {
-  color: #6d3440;
+  color: #9a5b00;
 }
 
 .song {
-  padding: 8px 12px 8px 8px;
+  padding: 8px;
   background: #fff;
-  border: 1px solid #ecd3d0;
-  border-left: 6px solid #a11238;
-  border-radius: 4px;
+  border-radius: 40px 14px 14px 40px;
+  border: 1px solid #f0dca6;
 }
 
 .song .thumb {
-  border-radius: 6px;
+  border-radius: 50%;
+  border: 3px solid #f5b81f;
+}
+
+.recent .song {
+  border-radius: 28px 12px 12px 28px;
 }
 
 .song.mine {
-  background: #fdeaee;
+  border: 2px solid #c8101a;
+}
+
+.page::after {
+  height: 220px;
+  background:
+    var(--img-fruit) center bottom / 44% no-repeat,
+    var(--img-mai-tree) left bottom / auto 100% no-repeat,
+    var(--img-dao-tree) right bottom / auto 100% no-repeat;
+}
+
+@media (min-width: 1000px) {
+  .page::after {
+    right: max(4px, calc(50% - 660px));
+    width: 370px;
+    height: 390px;
+    background:
+      var(--img-fruit) left bottom / 150px no-repeat,
+      var(--img-dao-tree) right bottom / 240px no-repeat;
+  }
 }
 
 .dancer {

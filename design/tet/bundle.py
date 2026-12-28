@@ -43,8 +43,8 @@ IMAGE_WIDTHS = {
 WEB = ROOT.parent.parent / "server" / "bell" / "web"
 SITE = WEB / "tet"
 SITE_FONT = "thuphap"
-SITE_THEME = "dao"
-SITE_IMAGES = ("dao", "banh", "dao-tree", "dao-corner")
+SITE_THEME = "mai"
+SITE_IMAGES = ("mai-tree", "dao-tree", "maidao", "spring-strip", "fruit", "firecrackers")
 
 
 def asset(name):
@@ -166,7 +166,7 @@ def export_wander():
 def export():
     SITE.mkdir(exist_ok=True)
     images = ";".join(f"--img-{name}:url({site_file(f'{name}.webp', asset(name))})" for name in SITE_IMAGES)
-    images += f";--img-petals-dao:url({site_file('petals-dao.webp', petals('dao'))})"
+    images += f";--img-petals-maidao:url({site_file('petals-maidao.webp', petals('maidao'))})"
     themes = [(ROOT / "themes" / f"{name}.css").read_text() for name in ("common", SITE_THEME)]
     wander = (CHRISTMAS / "themes" / "wander.css").read_text().replace("/christmas/shout.svg", "/tet/shout.svg")
     css = "\n".join([f":root{{{images}}}", *themes, wander, export_font()])
