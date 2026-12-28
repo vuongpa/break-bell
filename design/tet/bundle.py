@@ -157,9 +157,8 @@ def export_font():
 
 
 def export_wander():
-    source = (noel.SITE / "wander.js").read_text()
+    source = (ROOT / "wander.js").read_text()
     source = re.sub(r"const DANCERS = \[.*?\];", f"const DANCERS = {json.dumps(DANCERS)};", source)
-    source = source.replace("/christmas/dance-", "/tet/dance-")
     (SITE / "wander.js").write_text(source)
 
 
@@ -168,7 +167,7 @@ def export():
     images = ";".join(f"--img-{name}:url({site_file(f'{name}.webp', asset(name))})" for name in SITE_IMAGES)
     images += f";--img-petals-maidao:url({site_file('petals-maidao.webp', petals('maidao'))})"
     themes = [(ROOT / "themes" / f"{name}.css").read_text() for name in ("common", SITE_THEME)]
-    wander = (CHRISTMAS / "themes" / "wander.css").read_text().replace("/christmas/shout.svg", "/tet/shout.svg")
+    wander = (ROOT / "themes" / "wander.css").read_text()
     css = "\n".join([f":root{{{images}}}", *themes, wander, export_font()])
     (SITE / "tet.css").write_text(css)
     site_file("shout.svg", (noel.SITE / "shout.svg").read_bytes())
