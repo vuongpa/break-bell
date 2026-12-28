@@ -4,8 +4,6 @@ const DANCERS = ["goat", "lion", "ongdia", "chung", "lixi"];
 const SHOUT = 'BẠN BỎ TÔI RA,\nBỎ RA!!!!!';
 const SULK_MS = 2000;
 const FLEE_SPEED = 420;
-const STAFF_ON_WIDE = 6;
-const STAFF_ON_NARROW = 3;
 
 function between(min, max) {
   return min + Math.random() * (max - min);
@@ -93,12 +91,7 @@ function join({ calm, angry, id, turns }) {
 async function joinStaff() {
   const response = await fetch('/tet/staff/index.json');
   if (!response.ok) return;
-  const count = window.matchMedia('(min-width: 720px)').matches ? STAFF_ON_WIDE : STAFF_ON_NARROW;
-  const picks = (await response.json())
-    .map((file) => ({ file, order: Math.random() }))
-    .sort((a, b) => a.order - b.order)
-    .slice(0, count);
-  picks.forEach(({ file }) => {
+  (await response.json()).forEach((file) => {
     const url = `/tet/staff/${file}`;
     join({ calm: url, angry: url, id: 'dancer-staff', turns: false });
   });

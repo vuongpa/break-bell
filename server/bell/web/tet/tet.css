@@ -129,9 +129,17 @@ img.dancer {
   width: 60px;
 }
 
+img.dancer[data-testid='dancer-staff'] {
+  width: 48px;
+}
+
 @media (min-width: 720px) {
   img.dancer {
     width: 120px;
+  }
+
+  img.dancer[data-testid='dancer-staff'] {
+    width: 90px;
   }
 }
 
