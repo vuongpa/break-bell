@@ -537,7 +537,8 @@ def favourite_reads(monkeypatch):
     return reads
 
 
-def test_a_full_queue_never_downloads_the_favourites(company, favourite_reads):
+def test_a_full_queue_never_downloads_the_favourites(company, favourite_reads, monkeypatch):
+    freeze(monkeypatch, datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc))
     add_favourites(company, "songaaaaaaa")
     assert order(company, "aaaaaaaaaaa").status_code == 201
     assert order(company, "bbbbbbbbbbb").status_code == 201
