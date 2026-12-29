@@ -144,10 +144,15 @@ function join({ calm, angry, id, turns }) {
   return actor;
 }
 
-function perform(id, { moves, speeds }, deal) {
+function perform(id, { moves, speeds, skips }, deal) {
   const url = (action) => `/tet/staff/${id}-${action}.webp`;
   const pause = () => (narrow() ? between(20000, 45000) : between(8000, 20000));
-  let action = deal();
+  const draw = (current) => {
+    let next = deal(current);
+    while (skips[id]?.includes(next)) next = deal(current);
+    return next;
+  };
+  let action = draw();
   const actor = join({ calm: url(action), id: 'dancer-staff', turns: false });
   const { element, figure } = actor;
   let playing = [];
@@ -207,7 +212,7 @@ function perform(id, { moves, speeds }, deal) {
   function change() {
     const later = () => setTimeout(change, pause());
     if (document.hidden || actor.sulking || actor.busy) return later();
-    const next = deal(action);
+    const next = draw(action);
     load(url(next)).then(() => {
       if (actor.busy || actor.sulking) return later();
       const previous = actor.pace;
