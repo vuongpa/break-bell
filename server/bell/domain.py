@@ -4,6 +4,7 @@ import hashlib
 import random
 import re
 import uuid
+from collections import Counter
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
@@ -105,6 +106,11 @@ class SongRequest:
     dedication: str
     created_at: str
     target: str = ""
+    slot: str = ""
+
+    @property
+    def booked(self) -> str:
+        return self.slot or self.target
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -323,10 +329,10 @@ def takes_orders(upcoming: NextBreak, at: datetime) -> bool:
 
 def songs_for_break(queue: list[SongRequest], this: NextBreak, ahead: list[NextBreak]) -> list[SongRequest]:
     live = {b.key for b in ahead}
-    chosen = [r for r in queue if r.target == this.key]
+    chosen = [r for r in queue if r.booked == this.key]
     general = [
         r for r in queue
-        if (not r.target or r.target not in live) and takes_orders(this, datetime.fromisoformat(r.created_at))
+        if r.booked not in live and takes_orders(this, datetime.fromisoformat(r.created_at))
     ]
     return chosen + general
 
@@ -336,12 +342,22 @@ def order_slots(breaks: list[NextBreak], now: datetime) -> list[NextBreak]:
     return [b for b in breaks if b.schedule.music and b.starts_at <= limit and takes_orders(b, now)]
 
 
-def estimate_slots(queue: list[SongRequest], breaks: list[NextBreak]) -> dict[str, NextBreak]:
+def music_breaks_ahead(schedules: list[Schedule], holidays: list[Holiday], now: datetime, timezone: str) -> list[NextBreak]:
+    ahead = [b for b in upcoming_breaks(schedules, holidays, now, timezone, BREAKS_AHEAD) if b.schedule.music]
+    on_now = current_break(schedules, holidays, now, timezone)
+    return [on_now, *ahead] if on_now else ahead
+
+
+def room_in(upcoming: NextBreak, played: Counter[str]) -> int:
+    return max(0, SONGS_PER_BREAK - played[upcoming.key])
+
+
+def estimate_slots(queue: list[SongRequest], breaks: list[NextBreak], played: Counter[str]) -> dict[str, NextBreak]:
     slots: dict[str, NextBreak] = {}
     waiting = list(queue)
     music = [b for b in breaks if b.schedule.music]
     for index, upcoming in enumerate(music):
-        taken = songs_for_break(waiting, upcoming, music[index:])[:SONGS_PER_BREAK]
+        taken = songs_for_break(waiting, upcoming, music[index:])[:room_in(upcoming, played)]
         for request in taken:
             slots[request.id] = upcoming
         gone = {request.id for request in taken}
@@ -352,8 +368,31 @@ def estimate_slots(queue: list[SongRequest], breaks: list[NextBreak]) -> dict[st
 
 
 def order_by_slot(queue: list[SongRequest], slots: dict[str, NextBreak]) -> list[SongRequest]:
-    latest = datetime.max.replace(tzinfo=timezone.utc)
-    return sorted(queue, key=lambda r: slots[r.id].starts_at if r.id in slots else latest)
+    rank = {request_id: index for index, request_id in enumerate(slots)}
+    return sorted(queue, key=lambda r: rank.get(r.id, len(rank)))
+
+
+def move_song(
+    queue: list[SongRequest], breaks: list[NextBreak], played: Counter[str], request_id: str, direction: int
+) -> list[SongRequest]:
+    slots = estimate_slots(queue, breaks, played)
+    line = [r for r in order_by_slot(queue, slots) if r.id in slots]
+    keys = [slots[r.id].key for r in line]
+    index = next((i for i, r in enumerate(line) if r.id == request_id), None)
+    if index is None or not direction:
+        return []
+    other = index + direction
+    if 0 <= other < len(line) and keys[other] == keys[index]:
+        line[index], line[other] = line[other], line[index]
+    else:
+        position = [b.key for b in breaks].index(keys[index]) + direction
+        if not 0 <= position < len(breaks) or not room_in(breaks[position], played):
+            return []
+        if keys.count(breaks[position].key) < room_in(breaks[position], played):
+            keys[index] = breaks[position].key
+        else:
+            line[index], line[other] = line[other], line[index]
+    return [replace(r, slot=key) for r, key in zip(line, keys)]
 
 
 def starter_breaks() -> list[Schedule]:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+from collections import Counter
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from typing import Protocol
@@ -23,6 +24,8 @@ from .domain import (
     clean,
     current_break,
     estimate_slots,
+    move_song,
+    music_breaks_ahead,
     BREAKS_AHEAD,
     favourite_picks,
     fill_break,
@@ -49,6 +52,10 @@ PAIRING_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def played_per_break(history: list[dict]) -> Counter[str]:
+    return Counter(song["break_id"] for song in history)
 
 
 def hash_token(token: str) -> str:
@@ -105,7 +112,7 @@ class SongOrderService:
         return chosen
 
     def _check_room(self, chosen: NextBreak) -> None:
-        if sum(r.target == chosen.key for r in self.data.queue()) >= SONGS_PER_BREAK:
+        if sum(r.booked == chosen.key for r in self.data.queue()) >= SONGS_PER_BREAK:
             raise ValidationError("That break is full. Pick another one")
 
 
@@ -144,6 +151,11 @@ class BoardService:
     def admin_board(self, now: datetime) -> dict:
         snap = self.data.snapshot()
         board = self._public(snap, now)
+        playing_order = music_breaks_ahead(snap.schedules, snap.holidays, now, snap.settings.timezone)
+        played = played_per_break(snap.history)
+        for song in board["queue"]:
+            song["can_move_up"] = bool(move_song(snap.queue, playing_order, played, song["id"], -1))
+            song["can_move_down"] = bool(move_song(snap.queue, playing_order, played, song["id"], 1))
         board["recent"] = snap.history[:10]
         board["schedules"] = [s.to_dict() for s in snap.schedules]
         board["holidays"] = [h.to_dict() for h in snap.holidays]
@@ -156,7 +168,8 @@ class BoardService:
     def _public(self, snap: Snapshot, now: datetime) -> dict:
         settings = snap.settings
         breaks = upcoming_breaks(snap.schedules, snap.holidays, now, settings.timezone, BREAKS_AHEAD)
-        slots = estimate_slots(snap.queue, breaks)
+        playing_order = music_breaks_ahead(snap.schedules, snap.holidays, now, settings.timezone)
+        slots = estimate_slots(snap.queue, playing_order, played_per_break(snap.history))
         queue = order_by_slot(snap.queue, slots)
         upcoming = next((b for b in breaks if b.schedule.music), None)
         on_now = current_break(snap.schedules, snap.holidays, now, settings.timezone)
@@ -185,13 +198,10 @@ class QueueOrderService:
         self.data = data
 
     def move(self, request_id: str, direction: int, now: datetime) -> None:
-        snap = self.data.snapshot(1)
-        breaks = upcoming_breaks(snap.schedules, snap.holidays, now, snap.settings.timezone, BREAKS_AHEAD)
-        shown = order_by_slot(snap.queue, estimate_slots(snap.queue, breaks))
-        index = next((i for i, r in enumerate(shown) if r.id == request_id), -1)
-        neighbour = index + direction
-        if index >= 0 and 0 <= neighbour < len(shown):
-            self.data.swap_requests(request_id, shown[neighbour].id)
+        snap = self.data.snapshot(10)
+        breaks = music_breaks_ahead(snap.schedules, snap.holidays, now, snap.settings.timezone)
+        played = played_per_break(snap.history)
+        self.data.rearrange_queue(lambda queue: move_song(queue, breaks, played, request_id, direction))
 
 
 class DeviceService:
@@ -267,11 +277,7 @@ class DeviceService:
         return device
 
     def _queue_for_next_break(self, snap: Snapshot, now: datetime) -> list[SongRequest]:
-        zone = snap.settings.timezone
-        ahead = [b for b in upcoming_breaks(snap.schedules, snap.holidays, now, zone, BREAKS_AHEAD) if b.schedule.music]
-        on_now = current_break(snap.schedules, snap.holidays, now, zone)
-        if on_now:
-            ahead.insert(0, on_now)
+        ahead = music_breaks_ahead(snap.schedules, snap.holidays, now, snap.settings.timezone)
         if not ahead:
             return snap.queue
         songs = songs_for_break(snap.queue, ahead[0], ahead)

@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+from collections.abc import Callable
 from dataclasses import dataclass, fields, replace
 from datetime import datetime
 
@@ -218,12 +219,22 @@ class BellDataService:
         pipe.hdel(KEYS["requests"], request_id)
         pipe.execute()
 
-    def swap_requests(self, first_id: str, second_id: str) -> None:
-        first = self.redis.zscore(KEYS["queue"], first_id)
-        second = self.redis.zscore(KEYS["queue"], second_id)
-        if first is None or second is None:
-            return
-        self.redis.zadd(KEYS["queue"], {first_id: second, second_id: first})
+    def rearrange_queue(self, arrange: Callable[[list[SongRequest]], list[SongRequest]]) -> None:
+        def apply(pipe: redis.client.Pipeline) -> None:
+            entries = pipe.zrange(KEYS["queue"], 0, -1, withscores=True)
+            if not entries:
+                return
+            raws = pipe.hmget(KEYS["requests"], [request_id for request_id, _ in entries])
+            arranged = arrange([r for r in (_load(SongRequest, raw) for raw in raws) if r])
+            if not arranged:
+                return
+            moved = {r.id for r in arranged}
+            scores = [score for request_id, score in entries if request_id in moved]
+            pipe.multi()
+            pipe.hset(KEYS["requests"], mapping={r.id: _dump(r) for r in arranged})
+            pipe.zadd(KEYS["queue"], {r.id: score for r, score in zip(arranged, scores)})
+
+        self.redis.transaction(apply, KEYS["queue"], KEYS["requests"])
 
     def favourites(self) -> list[FavouriteSong]:
         items = [_load(FavouriteSong, raw) for raw in self.redis.hvals(KEYS["favourites"])]
