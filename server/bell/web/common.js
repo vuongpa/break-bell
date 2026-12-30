@@ -112,7 +112,8 @@ export function thumbnail(videoId) {
 
 function pickedNote(song) {
   if (!song.target || !song.expected_break) return '';
-  return song.expected_break.break_id === song.target ? ' · picked for this break' : ' · its break is gone, moved to the next one';
+  if (song.expected_break.break_id === song.target) return ' · picked for this break';
+  return song.slot && song.slot !== song.target ? ' · moved by an admin' : ' · its break is gone, moved to the next one';
 }
 
 export function songRow(song, { mine = false, actions = null, meta = null } = {}) {

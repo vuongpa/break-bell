@@ -1,3 +1,4 @@
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 import fakeredis
@@ -125,7 +126,7 @@ def test_estimate_slots_spreads_queue_over_breaks():
     now = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
     breaks = [next_break([schedule], [], now, "Asia/Ho_Chi_Minh"), next_break([schedule], [], now + timedelta(days=1), "Asia/Ho_Chi_Minh")]
     queue = [SongRequest(str(i), "aaaaaaaaaaa", "t", "", "x", "", now.isoformat()) for i in range(3)]
-    slots = estimate_slots(queue, breaks)
+    slots = estimate_slots(queue, breaks, Counter())
     assert [slots[str(i)].starts_at.day for i in range(3)] == [7, 7, 8]
 
 
@@ -239,7 +240,7 @@ def test_bell_only_breaks_ring_without_taking_songs(client):
     from bell.domain import upcoming_breaks
     upcoming = upcoming_breaks(breaks, [], now, "Asia/Ho_Chi_Minh", 4)
     queue = [SongRequest(id="r1", video_id="dQw4w9WgXcQ", title="Song", channel="", requester="An", dedication="", created_at=now.isoformat())]
-    slot = estimate_slots(queue, upcoming)["r1"]
+    slot = estimate_slots(queue, upcoming, Counter())["r1"]
     assert slot.schedule.time == "10:00"
 
 
@@ -323,29 +324,86 @@ def test_the_board_places_each_song_at_the_break_it_asked_for(company, monkeypat
     ]
 
 
-def test_the_queue_is_grouped_by_break_and_moves_stay_inside_a_group(company, monkeypatch):
+def shown_queue(client):
+    return [(s["video_id"][0], s["expected_break"]["break_id"][8:]) for s in client.get("/api/admin/board").json()["queue"]]
+
+
+def move(client, video, direction):
+    ids = {s["video_id"][0]: s["id"] for s in client.get("/api/admin/board").json()["queue"]}
+    assert client.post(f"/api/admin/queue/{ids[video]}/move", json={"direction": direction}).status_code == 200
+
+
+def queue_songs(client, monkeypatch, start, letters):
+    for offset, letter in enumerate(letters):
+        freeze(monkeypatch, start + timedelta(seconds=offset))
+        assert order(client, letter * 11, ip=f"2.2.2.{offset}").status_code == 201
+
+
+def test_moving_a_song_walks_it_through_every_break(company, monkeypatch):
+    start = datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc)
+    login(company)
+    headers = pair_device(company, "Player 1")
+    queue_songs(company, monkeypatch, start, "abc")
+    assert shown_queue(company) == [("a", "04:morning"), ("b", "04:morning"), ("c", "04:afternoon")]
+
+    move(company, "b", -1)
+    assert shown_queue(company) == [("b", "04:morning"), ("a", "04:morning"), ("c", "04:afternoon")]
+    assert queued_videos(company, headers) == ["b" * 11, "a" * 11]
+
+    move(company, "c", -1)
+    assert shown_queue(company) == [("b", "04:morning"), ("c", "04:morning"), ("a", "04:afternoon")]
+
+    move(company, "c", 1)
+    assert shown_queue(company) == [("b", "04:morning"), ("c", "04:afternoon"), ("a", "04:afternoon")]
+    assert queued_videos(company, headers) == ["b" * 11]
+
+    move(company, "c", 1)
+    assert shown_queue(company) == [("b", "04:morning"), ("a", "04:afternoon"), ("c", "04:afternoon")]
+
+    move(company, "c", 1)
+    assert shown_queue(company) == [("b", "04:morning"), ("a", "04:afternoon"), ("c", "07:morning")]
+
+
+def test_only_the_first_place_of_the_next_break_cannot_move_up(company, monkeypatch):
+    login(company)
+    queue_songs(company, monkeypatch, datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc), "abc")
+    queue = company.get("/api/admin/board").json()["queue"]
+    assert [s["can_move_up"] for s in queue] == [False, True, True]
+    assert [s["can_move_down"] for s in queue] == [True, True, True]
+
+
+def test_moving_a_picked_song_overrides_the_pick(company, monkeypatch):
     start = datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc)
     freeze(monkeypatch, start)
     login(company)
-    order(company, "aaaaaaaaaaa")
-    freeze(monkeypatch, start + timedelta(seconds=1))
-    order_for(company, "bbbbbbbbbbb", "2026-12-07:morning", "1.1.1.2")
-    freeze(monkeypatch, start + timedelta(seconds=2))
-    order(company, "ccccccccccc", ip="1.1.1.3")
+    order_for(company, "aaaaaaaaaaa", "2026-12-04:afternoon", "1.1.1.1")
+    move(company, "a", -1)
+    song = company.get("/api/board").json()["queue"][0]
+    assert (song["expected_break"]["break_id"], song["target"], song["slot"]) == (
+        "2026-12-04:morning",
+        "2026-12-04:afternoon",
+        "2026-12-04:morning",
+    )
 
-    def shown():
-        return [(s["video_id"], s["expected_break"]["break_id"]) for s in company.get("/api/board").json()["queue"]]
 
-    assert shown() == [
-        ("aaaaaaaaaaa", "2026-12-04:morning"),
-        ("ccccccccccc", "2026-12-04:morning"),
-        ("bbbbbbbbbbb", "2026-12-07:morning"),
-    ]
-    ids = {s["video_id"]: s["id"] for s in company.get("/api/board").json()["queue"]}
-    company.post(f"/api/admin/queue/{ids['ccccccccccc']}/move", json={"direction": -1})
-    assert [v for v, _ in shown()] == ["ccccccccccc", "aaaaaaaaaaa", "bbbbbbbbbbb"]
-    company.post(f"/api/admin/queue/{ids['bbbbbbbbbbb']}/move", json={"direction": -1})
-    assert [v for v, _ in shown()] == ["ccccccccccc", "aaaaaaaaaaa", "bbbbbbbbbbb"]
+def test_moving_during_a_break_keeps_the_songs_of_that_break(company, monkeypatch):
+    start = datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc)
+    login(company)
+    headers = pair_device(company, "Player 1")
+    queue_songs(company, monkeypatch, start, "abcd")
+    freeze(monkeypatch, datetime(2026, 12, 4, 3, 1, tzinfo=timezone.utc))
+    first = company.get("/api/device/program", headers=headers).json()["queue"][0]
+    company.post(
+        "/api/device/played",
+        headers=headers,
+        json={"request_id": first["id"], "schedule_id": "morning", "starts_on": "2026-12-04"},
+    )
+    assert shown_queue(company) == [("b", "04:morning"), ("c", "04:afternoon"), ("d", "04:afternoon")]
+
+    move(company, "d", -1)
+    move(company, "d", -1)
+    assert shown_queue(company) == [("d", "04:morning"), ("b", "04:afternoon"), ("c", "04:afternoon")]
+    assert queued_videos(company, headers)[0] == "d" * 11
 
 
 def test_a_full_break_stops_taking_picks(company, monkeypatch):

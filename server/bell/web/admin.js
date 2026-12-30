@@ -243,16 +243,22 @@ function renderToday() {
   );
 }
 
-function requestRow(song, { movable = false, first = false, last = false } = {}) {
+function requestRow(song, { movable = false } = {}) {
   const tz = board.timezone;
   const when = song.expected_break ? `${clock(song.expected_break.starts_at, tz)} ${dayLabel(song.expected_break.starts_at, tz, board.now)}` : null;
   const buttons = [];
   if (movable) {
-    buttons.push(h('button', { className: 'icon-button', title: 'Move up', 'aria-label': `Move ${song.title} up`, disabled: first, onclick: (event) => move(event.currentTarget, song, -1) }, '↑'));
-    buttons.push(h('button', { className: 'icon-button', title: 'Move down', 'aria-label': `Move ${song.title} down`, disabled: last, onclick: (event) => move(event.currentTarget, song, 1) }, '↓'));
+    buttons.push(h('button', { className: 'icon-button', title: 'Move up', 'aria-label': `Move ${song.title} up`, disabled: !song.can_move_up, 'data-testid': `up-${song.id}`, onclick: (event) => move(event.currentTarget, song, -1) }, '↑'));
+    buttons.push(h('button', { className: 'icon-button', title: 'Move down', 'aria-label': `Move ${song.title} down`, disabled: !song.can_move_down, 'data-testid': `down-${song.id}`, onclick: (event) => move(event.currentTarget, song, 1) }, '↓'));
   }
   buttons.push(h('button', { className: 'icon-button', title: 'Remove from queue', 'aria-label': `Remove ${song.title}`, 'data-testid': `remove-${song.id}`, onclick: () => removeRequest(song) }, '×'));
   return songRow(song, { meta: movable ? null : when, actions: h('div', { className: 'actions' }, ...buttons) });
+}
+
+function slotHeading(expected) {
+  const label = slotLabel(expected, board.timezone, board.now);
+  if (!expected || Date.parse(expected.starts_at) - Date.parse(board.now) < 6 * 86_400_000) return label;
+  return `${label} · ${longDate(expected.starts_at, board.timezone)}`;
 }
 
 function renderQueue() {
@@ -261,11 +267,9 @@ function renderQueue() {
   byId('queue-list').replaceChildren(
     ...(queue.length
       ? queue.flatMap((s, i) => {
-          const label = slotLabel(s.expected_break, board.timezone, board.now);
-          const previous = i ? slotLabel(queue[i - 1].expected_break, board.timezone, board.now) : null;
-          const next = queue[i + 1];
-          const row = requestRow(s, { movable: true, first: label !== previous || i === 0, last: !next || slotLabel(next.expected_break, board.timezone, board.now) !== label });
-          return label === previous ? [row] : [h('li', { className: i ? 'slot-title' : 'slot-title first' }, label), row];
+          const row = requestRow(s, { movable: true });
+          const sameBreak = i && queue[i - 1].expected_break?.break_id === s.expected_break?.break_id;
+          return sameBreak ? [row] : [h('li', { className: i ? 'slot-title' : 'slot-title first' }, slotHeading(s.expected_break)), row];
         })
       : [h('li', { className: 'empty' }, board.favourites_count ? 'No requests. A break will play random favourites.' : 'No requests.')]),
   );
@@ -595,13 +599,7 @@ function removeRequest(song) {
 }
 
 function move(button, song, direction) {
-  const index = board.queue.findIndex((s) => s.id === song.id);
-  const target = index + direction;
-  if (index >= 0 && target >= 0 && target < board.queue.length) {
-    [board.queue[index], board.queue[target]] = [board.queue[target], board.queue[index]];
-    render();
-  }
-  void mutate(() => api(`/api/admin/queue/${song.id}/move`, { method: 'POST', body: { direction } }));
+  void mutate(() => api(`/api/admin/queue/${song.id}/move`, { method: 'POST', body: { direction } }), null, button);
 }
 
 const removeHoliday = (day, button) => mutate(() => api(`/api/admin/holidays/${day.day}`, { method: 'DELETE' }), null, button);
