@@ -6,8 +6,9 @@ const SULK_MS = 2000;
 const FLEE_SPEED = 420;
 const MEET_SPEED = 240;
 const MEET_SECONDS = 2.5;
-const NARROW = 720;
 const FRAMES = 4;
+const GAP = 12;
+const ROOM = 220;
 
 function between(min, max) {
   return min + Math.random() * (max - min);
@@ -17,13 +18,20 @@ function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }
 
-function narrow() {
-  return window.innerWidth < NARROW;
+function lane(side) {
+  const form = document.querySelector('form').getBoundingClientRect();
+  return side ? { from: form.right + GAP, to: document.documentElement.clientWidth } : { from: 0, to: form.left - GAP };
 }
 
-function spot(dancer) {
+function roomy() {
+  const { from, to } = lane(0);
+  return to - from >= ROOM;
+}
+
+function spot(dancer, side) {
+  const { from, to } = lane(side);
   return {
-    x: between(0, document.documentElement.clientWidth - dancer.offsetWidth),
+    x: between(from, Math.max(to - dancer.offsetWidth, from)),
     y: between(0, window.innerHeight - dancer.offsetHeight),
   };
 }
@@ -59,11 +67,12 @@ function load(url) {
   return image.decode();
 }
 
-function shout(dancer) {
+function shout(dancer, side) {
   const bubble = h('p', { className: 'shout', 'data-testid': 'shout', role: 'status' }, SHOUT);
   document.body.append(bubble);
   const box = dancer.getBoundingClientRect();
-  const left = clamp(box.x + box.width / 2 - bubble.offsetWidth / 2, 4, document.documentElement.clientWidth - bubble.offsetWidth - 4);
+  const { from, to } = lane(side);
+  const left = clamp(box.x + box.width / 2 - bubble.offsetWidth / 2, from + 4, to - bubble.offsetWidth - 4);
   const above = box.y - bubble.offsetHeight + 12;
   const below = above < 4;
   bubble.classList.toggle('below', below);
@@ -71,10 +80,10 @@ function shout(dancer) {
   return bubble;
 }
 
-function join({ calm, angry, id, turns }) {
+function join({ calm, angry, id, turns, side }) {
   const figure = h('img', { src: calm, alt: '', draggable: false });
   const element = h('div', { className: 'dancer', 'data-testid': id }, figure);
-  const actor = { element, figure, turns, pace: null, busy: null, sulking: false };
+  const actor = { element, figure, turns, side, pace: null, busy: null, sulking: false };
   let rest;
   let run;
 
@@ -105,8 +114,14 @@ function join({ calm, angry, id, turns }) {
     return actor.glide(from, to, duration, 'ease-in-out').then(() => element.classList.remove('running'));
   };
 
+  actor.place = () => {
+    actor.halt();
+    element.hidden = !roomy();
+    element.style.translate = position(spot(element, side));
+  };
+
   function roam(speed) {
-    actor.walk(spot(element), speed).then(
+    actor.walk(spot(element, side), speed).then(
       () => {
         rest = setTimeout(actor.wander, between(600, 3000));
       },
@@ -126,7 +141,7 @@ function join({ calm, angry, id, turns }) {
     actor.face(false);
     if (angry) figure.src = angry;
     element.classList.toggle('sulking', !angry);
-    const bubble = shout(element);
+    const bubble = shout(element, side);
     setTimeout(() => {
       bubble.remove();
       if (angry) figure.src = calm;
@@ -140,20 +155,20 @@ function join({ calm, angry, id, turns }) {
   element.addEventListener('pointerdown', sulk);
   if (angry) new Image().src = angry;
   document.body.append(element);
-  element.style.translate = position(spot(element));
+  actor.place();
   return actor;
 }
 
-function perform(id, { moves, speeds, skips }, deal) {
+function perform(id, side, { moves, speeds, skips }, deal) {
   const url = (action) => `/tet/staff/${id}-${action}.webp`;
-  const pause = () => (narrow() ? between(20000, 45000) : between(8000, 20000));
+  const pause = () => between(8000, 20000);
   const draw = (current) => {
     let next = deal(current);
     while (skips[id]?.includes(next)) next = deal(current);
     return next;
   };
   let action = draw();
-  const actor = join({ calm: url(action), id: 'dancer-staff', turns: false });
+  const actor = join({ calm: url(action), id: 'dancer-staff', turns: false, side });
   const { element, figure } = actor;
   let playing = [];
 
@@ -234,10 +249,10 @@ function perform(id, { moves, speeds, skips }, deal) {
   return actor;
 }
 
-function stage(signal, props, cast) {
+function stage(signal, props, cast, reach) {
   const width = cast[0].element.offsetWidth;
   const height = cast[0].element.offsetHeight;
-  const view = document.documentElement.clientWidth;
+  const area = lane(cast[0].side);
 
   const check = () => {
     if (signal.aborted) throw signal.reason;
@@ -261,8 +276,8 @@ function stage(signal, props, cast) {
   aborted.catch(() => {});
   const until = (promise) => Promise.race([promise, aborted]);
 
-  const centre = (reach, tall) => ({
-    x: between(reach * width, Math.max(view - reach * width, reach * width)),
+  const centre = (tall) => ({
+    x: between(area.from + reach * width, Math.max(area.to - reach * width, area.from + reach * width)),
     y: between(Math.min(tall * height + 8, window.innerHeight - 8), window.innerHeight - 8),
   });
 
@@ -294,7 +309,7 @@ function stage(signal, props, cast) {
   const pop = (text, x, y) => {
     const node = h('p', { className: 'pow', 'data-testid': 'pow' }, text);
     document.body.append(node);
-    node.style.left = `${clamp(x - node.offsetWidth / 2, 4, view - node.offsetWidth - 4)}px`;
+    node.style.left = `${clamp(x - node.offsetWidth / 2, area.from + 4, area.to - node.offsetWidth - 4)}px`;
     node.style.top = `${Math.max(y - node.offsetHeight / 2, 4)}px`;
     node.style.rotate = `${between(-12, 12)}deg`;
     node.addEventListener('animationend', () => node.remove());
@@ -305,7 +320,7 @@ function stage(signal, props, cast) {
 }
 
 async function slap(cast, { width, height, wait, centre, gather, pop }) {
-  const at = centre(0.85, 1);
+  const at = centre(1);
   await gather(
     [
       { x: at.x - width * 0.235, y: at.y },
@@ -335,7 +350,7 @@ async function slap(cast, { width, height, wait, centre, gather, pop }) {
 }
 
 async function fight(cast, { width, height, wait, centre, gather, prop, pop }) {
-  const at = centre(0.9, 1);
+  const at = centre(1);
   await gather(
     [
       { x: at.x - width * 0.3, y: at.y },
@@ -382,7 +397,7 @@ const SEATS = {
 
 async function cards(cast, { width, height, wait, centre, gather, prop, pop }) {
   const seats = SEATS[cast.length];
-  const at = centre(1.2, 1.5);
+  const at = centre(1.5);
   await gather(
     seats.map(([dx, dy]) => ({ x: at.x + dx * width, y: at.y + dy * width })),
     ['cards'],
@@ -414,7 +429,7 @@ async function cards(cast, { width, height, wait, centre, gather, prop, pop }) {
 }
 
 async function boxi(cast, { width, height, wait, centre, gather, stand, pop, check }) {
-  const at = centre(1, 1);
+  const at = centre(1);
   await gather(
     [
       { x: at.x - width * 0.33, y: at.y },
@@ -472,7 +487,7 @@ async function tree(cast, tools) {
   const kind = Math.random() < 0.5 ? { name: 'mai', ratio: 781 / 520, foot: [0.51, 0.75], top: [0.47, 0.37] } : { name: 'dao', ratio: 680 / 520, foot: [0.55, 0.75], top: [0.6, 0.35] };
   const size = width * 2.6;
   const tall = size * kind.ratio;
-  const at = centre(1.35, 1);
+  const at = centre(1);
   const base = Math.max(at.y, Math.min(tall, window.innerHeight - 8));
   const point = ([x, y]) => ({ x: at.x + (x - 0.5) * size, y: base - (1 - y) * tall });
   const path = { foot: point(kind.foot), top: point(kind.top), cheer: 'YAHOO!' };
@@ -483,7 +498,7 @@ async function tree(cast, tools) {
 
 async function wall(cast, tools) {
   const { width, height, centre, gather, prop } = tools;
-  const at = centre(0.8, 2.1);
+  const at = centre(2.1);
   const path = { foot: { x: at.x, y: at.y }, top: { x: at.x, y: at.y - width * 1.25 }, cheer: 'TỚI NÓC!' };
   await gather([{ x: at.x, y: at.y }], ['climb']);
   prop('prop-wall', { x: at.x, y: at.y + height * 0.03, w: width * 1.05, z: 32, src: '/tet/staff/prop-wall.webp' });
@@ -491,12 +506,12 @@ async function wall(cast, tools) {
 }
 
 const SCENES = {
-  slap: { seats: [2, 2], run: slap },
-  fight: { seats: [2, 2], run: fight },
-  cards: { seats: [2, 4], run: cards },
-  boxi: { seats: [2, 2], run: boxi },
-  tree: { seats: [1, 1], run: tree },
-  wall: { seats: [1, 1], run: wall },
+  slap: { seats: [2, 2], reach: 0.85, run: slap },
+  fight: { seats: [2, 2], reach: 0.9, run: fight },
+  cards: { seats: [2, 4], reach: 1.2, run: cards },
+  boxi: { seats: [2, 2], reach: 1, run: boxi },
+  tree: { seats: [1, 1], reach: 1.35, run: tree },
+  wall: { seats: [1, 1], reach: 0.8, run: wall },
 };
 
 async function play(name, cast) {
@@ -509,7 +524,7 @@ async function play(name, cast) {
     actor.element.dataset.scene = name;
   });
   try {
-    await SCENES[name].run(cast, stage(abort.signal, props, cast));
+    await SCENES[name].run(cast, stage(abort.signal, props, cast, SCENES[name].reach));
   } catch (error) {
     if (!abort.signal.aborted) console.warn(error);
   } finally {
@@ -525,13 +540,18 @@ function direct(staff) {
   let name;
 
   function next() {
-    setTimeout(next, narrow() ? between(6000, 11000) : between(3000, 7000));
-    if (document.hidden || running >= (narrow() ? 1 : 2) || document.activeElement?.matches('input, textarea, select')) return;
+    setTimeout(next, between(3000, 7000));
+    if (document.hidden || !roomy() || running >= 2 || document.activeElement?.matches('input, textarea, select')) return;
     name = deal(name);
-    const [fewest, most] = SCENES[name].seats;
-    const free = shuffle(staff.filter((actor) => !actor.busy && !actor.sulking));
+    const {
+      seats: [fewest, most],
+      reach,
+    } = SCENES[name];
+    const side = Math.floor(between(0, 2));
+    const free = shuffle(staff.filter((actor) => actor.side === side && !actor.busy && !actor.sulking));
     const cast = free.slice(0, Math.floor(between(fewest, most + 1)));
-    if (cast.length < fewest) return;
+    const { from, to } = lane(side);
+    if (cast.length < fewest || to - from < 2 * reach * cast[0].element.offsetWidth) return;
     running += 1;
     void play(name, cast).finally(() => {
       running -= 1;
@@ -546,13 +566,25 @@ async function joinStaff() {
   if (!response.ok) return;
   const index = await response.json();
   const deal = dealer(Object.keys(index.moves));
-  direct(index.staff.map((id) => perform(id, index, deal)));
+  const staff = index.staff.map((id, order) => perform(id, order % 2, index, deal));
+  direct(staff);
+  return staff;
+}
+
+function relocate(crowd) {
+  crowd.forEach((actor) => {
+    actor.busy?.abort();
+    actor.place();
+    if (!actor.busy && !actor.sulking) actor.wander();
+  });
 }
 
 if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
   void document.fonts.load('24px Bangers', SHOUT);
-  DANCERS.forEach((name) =>
-    join({ calm: `/tet/dance-${name}.webp`, angry: `/tet/dance-${name}-angry.webp`, id: `dancer-${name}`, turns: true }).wander(),
+  const crowd = DANCERS.map((name, order) =>
+    join({ calm: `/tet/dance-${name}.webp`, angry: `/tet/dance-${name}-angry.webp`, id: `dancer-${name}`, turns: true, side: order % 2 }),
   );
-  void joinStaff();
+  crowd.forEach((actor) => actor.wander());
+  window.addEventListener('resize', () => relocate(crowd));
+  void joinStaff().then((staff = []) => crowd.push(...staff));
 }
