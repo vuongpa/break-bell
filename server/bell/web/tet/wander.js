@@ -9,6 +9,7 @@ const MEET_SECONDS = 2.5;
 const FRAMES = 4;
 const GAP = 12;
 const ROOM = 220;
+const STAFF_KEY = 'tet-staff';
 
 function between(min, max) {
   return min + Math.random() * (max - min);
@@ -26,6 +27,10 @@ function lane(side) {
 function roomy() {
   const { from, to } = lane(0);
   return to - from >= ROOM;
+}
+
+function staffOn() {
+  return localStorage.getItem(STAFF_KEY) === 'on';
 }
 
 function spot(dancer, side) {
@@ -80,10 +85,10 @@ function shout(dancer, side) {
   return bubble;
 }
 
-function join({ calm, angry, id, turns, side }) {
+function join({ calm, angry, id, turns, side, staff = false }) {
   const figure = h('img', { src: calm, alt: '', draggable: false });
   const element = h('div', { className: 'dancer', 'data-testid': id }, figure);
-  const actor = { element, figure, turns, side, pace: null, busy: null, sulking: false };
+  const actor = { element, figure, turns, side, staff, pace: null, busy: null, sulking: false };
   let rest;
   let run;
 
@@ -116,7 +121,7 @@ function join({ calm, angry, id, turns, side }) {
 
   actor.place = () => {
     actor.halt();
-    element.hidden = !roomy();
+    element.hidden = !roomy() || (staff && !staffOn());
     element.style.translate = position(spot(element, side));
   };
 
@@ -168,7 +173,7 @@ function perform(id, side, { moves, speeds, skips }, deal) {
     return next;
   };
   let action = draw();
-  const actor = join({ calm: url(action), id: 'dancer-staff', turns: false, side });
+  const actor = join({ calm: url(action), id: 'dancer-staff', turns: false, side, staff: true });
   const { element, figure } = actor;
   let playing = [];
 
@@ -226,7 +231,7 @@ function perform(id, side, { moves, speeds, skips }, deal) {
 
   function change() {
     const later = () => setTimeout(change, pause());
-    if (document.hidden || actor.sulking || actor.busy) return later();
+    if (document.hidden || element.hidden || actor.sulking || actor.busy) return later();
     const next = draw(action);
     load(url(next)).then(() => {
       if (actor.busy || actor.sulking) return later();
@@ -541,7 +546,7 @@ function direct(staff) {
 
   function next() {
     setTimeout(next, between(3000, 7000));
-    if (document.hidden || !roomy() || running >= 2 || document.activeElement?.matches('input, textarea, select')) return;
+    if (document.hidden || !staffOn() || !roomy() || running >= 2 || document.activeElement?.matches('input, textarea, select')) return;
     name = deal(name);
     const {
       seats: [fewest, most],
@@ -585,6 +590,30 @@ if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     join({ calm: `/tet/dance-${name}.webp`, angry: `/tet/dance-${name}-angry.webp`, id: `dancer-${name}`, turns: true, side: order % 2 }),
   );
   crowd.forEach((actor) => actor.wander());
-  window.addEventListener('resize', () => relocate(crowd));
-  void joinStaff().then((staff = []) => crowd.push(...staff));
+  const toggle = h('button', { type: 'button', className: 'staff-toggle', 'data-testid': 'staff-toggle' });
+  let joining;
+
+  const label = () => {
+    toggle.hidden = !roomy();
+    toggle.textContent = staffOn() ? 'Hide teammates' : 'Show teammates';
+    toggle.setAttribute('aria-pressed', staffOn());
+  };
+
+  const enlist = () => {
+    if (staffOn()) joining ??= joinStaff().then((staff = []) => crowd.push(...staff));
+  };
+
+  toggle.addEventListener('click', () => {
+    localStorage.setItem(STAFF_KEY, staffOn() ? 'off' : 'on');
+    label();
+    enlist();
+    relocate(crowd.filter((actor) => actor.staff));
+  });
+  window.addEventListener('resize', () => {
+    label();
+    relocate(crowd);
+  });
+  document.body.append(toggle);
+  label();
+  enlist();
 }
